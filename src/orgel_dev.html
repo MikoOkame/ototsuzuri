@@ -169,7 +169,12 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
 const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const MOTION = reduceMotion ? 0.25 : 1;
-const PARAMS = new URLSearchParams(location.search);
+/* 制作版と公開版の切り替え。公開版（リポジトリ直下の index.html）は tools/build_public.mjs が
+   このファイルから作り、DEV を false・素材の場所を書き換える。公開版では URL 引数を読まないので、
+   デバッグ表示・?fps・?export・確認用の引数・テスト用の覗き窓はすべて動かない */
+const DEV = true;
+const ROOT = '../';                                   // リポジトリ直下への相対パス（公開版では ''）
+const PARAMS = new URLSearchParams(DEV ? location.search : '');
 
 /* ================================================================
    一日の時計
@@ -1478,7 +1483,7 @@ const ICON_FILES = {   // key: [ファイル名, 表示の幅, 高さ]
   list:['icon_list.png', 90, 38], modeSingle:['icon_mode_single.png', 59, 29], modeAll:['icon_mode_all.png', 59, 29], modeShuffle:['icon_mode_shuffle.png', 59, 29],
   birdOn:['icon_bird_on.png', 52, 29], birdOff:['icon_bird_off.png', 52, 29], unmute:['icon_unmute.png', 32, 21], mute:['icon_mute.png', 32, 21],
 };
-const ICON_DIR = PARAMS.get('icondir') || '../assets/ui/';   // ?icondir= は確認用
+const ICON_DIR = PARAMS.get('icondir') || ROOT + 'assets/ui/';   // ?icondir= は確認用
 const ICONS = {};                                             // 読み込めた画像の URL
 const iconRefresh = [];                                       // 画像が届いたときに見た目を更新する関数
 function setIcon(btn, key, text){
@@ -1539,7 +1544,7 @@ function refreshPlayerIcons(){
 iconRefresh.push(refreshPlayerIcons);
 refreshPlayerIcons();
 /* 外枠の画像：あれば当てる。無ければ（読み込み失敗なら）今の枠のまま */
-const FRAME_SRC = PARAMS.get('frame') || '../assets/ui/player_frame.png';   // ?frame= は確認用
+const FRAME_SRC = PARAMS.get('frame') || ROOT + 'assets/ui/player_frame.png';   // ?frame= は確認用
 const FRAME_SCALE = 3;                                                      // 画像は表示サイズの3倍で描く
 {
   const img = new Image();
@@ -1870,7 +1875,7 @@ scene.add(lanternGlow);
    乗算でなく明度で塗り分け、紙の白→淡いパステル、灰色の陰影→同じ色相の深い色。
 ================================================================ */
 const noteTex = ['Note_01','Note_02','Note_03'].map(n=>{
-  const t = new THREE.TextureLoader().load('../assets/notes/' + n + '.png'); t.colorSpace = THREE.SRGBColorSpace; return t;
+  const t = new THREE.TextureLoader().load(ROOT + 'assets/notes/' + n + '.png'); t.colorSpace = THREE.SRGBColorSpace; return t;
 });
 const NOTE_COL = [0xe58f7a,0xe9a46a,0xe8c15e,0xa9c46c,0x72b89a,0x6fb0c4,0x7d9ad6,0x9f8ad6,0xc486c8,0xde88a8,0xd99a8a,0xb8a27a];
 const notes = [];
@@ -1929,7 +1934,7 @@ function updateNotes(dt){
    第4段階の最初は、輪郭線なし／輪郭線あり（モデル同梱）／輪郭線なし＋コード側の輪郭線 の
    3羽を手すりに並べて比較する（どれを使うかはユーザーが決める）。
 ================================================================ */
-const ASSET_BASE = '../assets/';
+const ASSET_BASE = ROOT + 'assets/';
 const BIRD_FILES = { plain:'bird_mdl/glb/MyBird_v1.1_notex.glb', outline:'bird_mdl/glb/MyBird_v1.1_outline_notex.glb' };
 /* ---- 鳥の対応表（図鑑）：id → テクスチャ・大きさ・出やすさ ----
    新しい鳥は assets/bird_mdl/texture/ に tex_bird_番号_id.png を置き、ここに1行足すだけで出る。
@@ -1968,7 +1973,7 @@ function loadTexFrom(url){
 function birdTex(id){
   if(!birdTexCache[id]){
     const e = bookOf(id);
-    birdTexCache[id] = loadTexFrom('tex/' + e.file + '.jpg').catch(()=>loadTexFrom(ASSET_BASE + 'bird_mdl/texture/' + e.file + '.png'));
+    birdTexCache[id] = loadTexFrom(ROOT + 'src/tex/' + e.file + '.jpg').catch(()=>loadTexFrom(ASSET_BASE + 'bird_mdl/texture/' + e.file + '.png'));
   }
   return birdTexCache[id];
 }
