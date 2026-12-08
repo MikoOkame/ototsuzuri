@@ -186,7 +186,7 @@
 <p id="copyright">©2026 丘芽美湖（Miko Okame）</p>
 <button id="listBtn">曲一覧</button>
 <div id="player">
-  <div id="nowPlaying"><div id="npTitle">-</div><div id="npSubtitle">タップして再生</div></div>
+  <div id="nowPlaying"><div id="npTitle"></div><div id="npSubtitle"></div></div>
   <div id="transport">
     <button class="transportBtn" id="prevBtn" aria-label="前の曲">⏮</button>
     <button class="transportBtn" id="playBtn" aria-label="再生">▶</button>
@@ -217,7 +217,7 @@
     <button class="modalCloseBtn" id="listCloseBtn">とじる</button>
   </div>
 </div>
-<p id="hint">ドラッグで回る／二本指で寄る／鳥に触れると鳴く</p>
+<p id="hint">窓辺にふれてみてください</p>
 
 <div id="dbg">
   <div class="row"><span id="tLabel">-</span><span id="buildTag" style="opacity:.6">build 0603a</span><input type="range" id="tSlider" min="0" max="1000" value="0"></div>
@@ -2221,6 +2221,7 @@ const muteBtn = document.getElementById('muteBtn'), modeBtn = document.getElemen
 const listBtn = document.getElementById('listBtn'), listModal = document.getElementById('listModal');
 const listCloseBtn = document.getElementById('listCloseBtn'), trackList = document.getElementById('trackList');
 function updateNowPlaying(){ const t = TRACKS[currentTrackIdx]; npTitle.textContent = t.title; npSubtitle.textContent = t.subtitle || ''; }
+updateNowPlaying();   // 開いた時点で最初の曲名を出す（前は「タップして再生」と出していた。2026-12-08、ユーザーの決定）
 function updatePlayBtn(){ setIcon(playBtn, isPlaying ? 'pause' : 'play', isPlaying ? '⏸' : '▶'); }
 function updateModeBtn(){ setIcon(modeBtn, { single:'modeSingle', all:'modeAll', shuffle:'modeShuffle' }[playMode], { single:'🔂 1曲', all:'🔁 全曲', shuffle:'🔀 シャッフル' }[playMode]); }
 function escapeHtml(s){ return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
@@ -2231,7 +2232,7 @@ function renderTrackList(){
     row.className = 'trackRow' + (i === currentTrackIdx ? ' active' : '');
     row.innerHTML = `<div class="dot" style="background:${track.color || '#ffd9a0'}"></div>
       <div class="info"><div class="tTitle">${escapeHtml(track.title)}</div>
-      <div class="tSub">${escapeHtml(track.subtitle || '')} ・ ${Math.round(track.loopSec)}秒ループ</div></div>`;
+      <div class="tSub">${escapeHtml(track.subtitle || '')}</div></div>`;
     row.addEventListener('click', ()=>{ playTrack(i); listModal.classList.remove('show'); });
     trackList.appendChild(row);
   });
@@ -3901,7 +3902,7 @@ if(PARAMS.has('panz')) ORBIT.pan.z = ORBIT.cPan.z = parseFloat(PARAMS.get('panz'
 if(PARAMS.has('look')){ const [x,y,z] = PARAMS.get('look').split(',').map(Number); ORBIT.pan.set(x,y,z).sub(ORBIT_CENTER).divideScalar(Math.min(1, ORBIT.dist/3.2)); ORBIT.PAN_MAX = 99; ORBIT.cPan.copy(ORBIT.pan); }
 const hint = document.getElementById('hint');
 // マウスのある PC では操作の説明を PC 用にする
-if(matchMedia('(hover: hover) and (pointer: fine)').matches) hint.textContent = 'ドラッグで回る／ホイールで寄る／右ドラッグで移動／鳥をクリックすると鳴く';
+/* 操作の案内は一言だけ（2026-12-08、ユーザーの決定。前は「ドラッグで回る／二本指で寄る／鳥に触れると鳴く」と操作を並べていたが、AIが作ったゲームによくある書き方なのでやめた）。PC も同じ文 */
 let hinted = false;
 function hideHint(){ if(!hinted){ hinted = true; hint.style.opacity = '0'; } }
 const clampO = ()=>{
