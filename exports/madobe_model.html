@@ -111,6 +111,28 @@
   #player.ornate #muteBtn.hasIcon.muteFallback{ opacity:.4; }   /* 消音の絵が無いときは、音ありの絵を薄くして見せる */
   #player.ornate #springBtn.hasIconText{ color:var(--gold); font:700 11px/1 Georgia,'Times New Roman',serif; }
   #player.ornate #volSlider{ accent-color:var(--gold); }
+  /* 音量のつまみの見た目（2026-12-13 に A を採用。B・C は比べた案。制作版の ?volui=b|c で見られる）。--v は今の音量（0〜100%） */
+  body[class*="volui-"] #volSlider{ -webkit-appearance:none; appearance:none; background:transparent; height:24px; margin:0; }
+  body[class*="volui-"] #volSlider::-webkit-slider-thumb{ -webkit-appearance:none; appearance:none; }
+  /* A：真鍮の細い線と、鋲のようなつまみ */
+  body.volui-a #volSlider::-webkit-slider-runnable-track{ height:3px; border-radius:2px;
+    background:linear-gradient(90deg, var(--gold) 0 var(--v), rgba(212,175,106,.28) var(--v) 100%); }
+  body.volui-a #volSlider::-webkit-slider-thumb{ width:13px; height:13px; margin-top:-5px; border-radius:50%;
+    background:radial-gradient(circle at 38% 35%, #fff1c8 0 18%, var(--gold) 45%, #8a6630 100%); box-shadow:0 1px 3px rgba(0,0,0,.5); }   /* 縁取りは外した（ユーザーの指定） */
+  /* B：板に彫った溝に金を流し込んだ形。つまみは真鍮の丸い頭 */
+  body.volui-b #volSlider::-webkit-slider-runnable-track{ height:7px; border-radius:4px;
+    background:linear-gradient(90deg, #c9a45e 0, var(--gold) var(--v), rgba(20,10,20,.55) var(--v) 100%);
+    box-shadow:inset 0 1px 2px rgba(0,0,0,.65), 0 1px 0 rgba(255,220,160,.18); }
+  body.volui-b #volSlider::-webkit-slider-thumb{ width:17px; height:17px; margin-top:-5px; border-radius:50%;
+    background:radial-gradient(circle at 35% 30%, #fff3cf 0 12%, #e9c27a 40%, #9c7436 85%); box-shadow:0 0 0 1px #5e4020, 0 2px 4px rgba(0,0,0,.55); }
+  /* C：オルゴールの櫛歯のような目盛り。つまみは菱形の金具 */
+  body.volui-c #volSlider::-webkit-slider-runnable-track{ height:10px;
+    background:
+      linear-gradient(90deg, transparent 0 var(--v), rgba(30,16,30,.62) var(--v) 100%),
+      repeating-linear-gradient(90deg, var(--gold) 0 2px, transparent 2px 7px);
+    -webkit-mask:linear-gradient(180deg, #000 0 100%); border-bottom:1.5px solid var(--gold); }
+  body.volui-c #volSlider::-webkit-slider-thumb{ width:11px; height:11px; margin-top:-1px; transform:rotate(45deg);
+    background:linear-gradient(135deg, #fff1c8, var(--gold) 50%, #8a6630); box-shadow:0 0 0 1px #5e4020, 0 1px 3px rgba(0,0,0,.5); }
   /* 手描きのボタン：ボタン全体を画像で描く（円・縁取り・地の色も画像の中）。CSS の縁取りと地の色は消す */
   /* ボタンごとの指定（#playBtn の background 一括指定など）に負けないよう !important で上書きする */
   button.hasIcon{ font-size:0 !important; color:transparent !important; padding:0 !important; border:0 !important; border-radius:0 !important;
@@ -2247,7 +2269,9 @@ playBtn.addEventListener('click', togglePlay);
 prevBtn.addEventListener('click', prevTrack);
 nextBtn.addEventListener('click', nextTrack);
 muteBtn.addEventListener('click', ()=>setMuted(!muted));
-volSlider.addEventListener('input', e=>setVolume(e.target.value/100));
+volSlider.addEventListener('input', e=>{ setVolume(e.target.value/100); volSlider.style.setProperty('--v', e.target.value + '%'); });
+volSlider.style.setProperty('--v', volSlider.value + '%');
+document.body.classList.add('volui-' + (DEV && /^[abc]$/.test(PARAMS.get('volui') || '') ? PARAMS.get('volui') : 'a'));   /* 音量のつまみ：A（真鍮の細線）に決めた（2026-12-13）。制作版の ?volui=b|c で他の案も見られる */
 /* ♪音一覧（曲一覧の中、公開版にも出す）：今の曲で使っている楽器を並べ、押すとその楽器でドレミファソラシド（8音）を鳴らす。
    曲の再生中は止めずに重ね、1音を曲の1拍にして次の拍の頭から鳴らす。止まっているときは 0.42 秒ごと。曲とは別の経路で鳴らすので、曲の切り替わりでも切れない。曲ごとの設定は、その楽器を使う最初の曲のものを使う */
 const TONE_NAMES = { musicbox:'オルゴール', mutedmusicbox:'弱音オルゴール', flue:'笛', feltpiano:'フェルトピアノ', triangle:'分散和音',
