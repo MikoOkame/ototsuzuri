@@ -180,7 +180,6 @@
   #toneGrid{ display:grid; grid-template-columns:1fr 1fr; gap:8px; }
   #toneGrid[hidden]{ display:none; }
   #toneGrid button{ font:inherit; font-size:13px; color:var(--ink); background:rgba(255,255,255,.06); border:1px solid var(--line); border-radius:10px; padding:12px 6px; cursor:pointer; }
-  @media (hover: hover) and (pointer: fine){ #bgToggle{ display:none; } }   /* 画面を消しても聴く：スマホ・タブレット用。マウスのある PC では出さない（2026-12-13、ユーザーの指定） */
   #bgToggle.on{ border-color:var(--accent); background:rgba(255,212,148,.15); }
   #toneGrid button.on{ border-color:var(--accent); background:rgba(255,212,148,.15); }
   .sndRow{ padding:9px 8px; border-top:1px solid var(--line); }
@@ -2412,12 +2411,16 @@ function bgSession(){
   }catch(e){}
 }
 const bgToggle = document.getElementById('bgToggle');
+/* 文言：スマホは「画面を消しても聴く」。マウスのある PC は画面を消す使い方が無いので「オルゴールの蓋を閉じる」（中身は同じ切り替え。2026-12-13、ユーザーの指定） */
+const BG_PC = matchMedia('(hover: hover) and (pointer: fine)').matches;
+const bgLabel = on=>BG_PC ? (on ? 'オルゴールの蓋を開ける' : 'オルゴールの蓋を閉じる') : '画面を消しても聴く：' + (on ? 'ON' : 'OFF');
+bgToggle.textContent = bgLabel(false);
 function setBgMode(on){
   const was = isPlaying;
   if(on){ stopAllAudio(); BG.on = true; if(was) bgPlay(currentTrackIdx); }
   else { if(BG.audio) BG.audio.pause(); BG.on = false; isPlaying = false; if(was) playTrack(currentTrackIdx); else updatePlayBtn(); }
   orgel.setLidClosed(on);   // この再生の間はシリンダーが止まるので、蓋を閉じて「中で鳴っている」と見せる
-  bgToggle.textContent = '画面を消しても聴く：' + (on ? 'ON' : 'OFF');
+  bgToggle.textContent = bgLabel(on);
   bgToggle.classList.toggle('on', on);
 }
 bgToggle.addEventListener('click', ()=>setBgMode(!BG.on));
