@@ -2401,6 +2401,7 @@ function setBgMode(on){
   const was = isPlaying;
   if(on){ stopAllAudio(); BG.on = true; if(was) bgPlay(currentTrackIdx); }
   else { if(BG.audio) BG.audio.pause(); BG.on = false; isPlaying = false; if(was) playTrack(currentTrackIdx); else updatePlayBtn(); }
+  orgel.setLidClosed(on);   // この再生の間はシリンダーが止まるので、蓋を閉じて「中で鳴っている」と見せる
   bgToggle.textContent = '画面を消しても聴く：' + (on ? 'ON' : 'OFF');
   bgToggle.classList.toggle('on', on);
 }
@@ -2819,7 +2820,9 @@ const orgel = (()=>{
     boxInside.push(mirror.material);
     mirror.rotation.x = Math.PI/2; mirror.position.set(0, -.015, LD/2 - .1); lidPivot.add(mirror); mirror.name = 'Lid_Mirror';
   }
-  lidPivot.rotation.x = -1.75;   // 蓋は開けたまま
+  const LID_OPEN = -1.75, LID_CLOSED = 0;   // 蓋は開けたまま。画面を消しても聴くの間だけ閉じる（2026-12-13）
+  lidPivot.rotation.x = LID_OPEN;
+  let lidTarget = LID_OPEN;
 
   /* ---- 曲ごとに作る部分：櫛歯とピン ---- */
   const PIN_BASE = new THREE.Color(0xc3c9d6), PIN_HOT = new THREE.Color(0xffd894), _pc = new THREE.Color();
@@ -2920,6 +2923,8 @@ const orgel = (()=>{
   const struck = [];   // このフレームで弾いた歯（音符の発生に使う）
   let lastAng = 0, trainAng = 0, gwStep = 0;
   function update(dt){
+    /* 蓋：目標の角度へ、端でゆっくり（約1.4秒）。閉じるときは最後に少しだけ遅く */
+    { const d = lidTarget - lidPivot.rotation.x; if(Math.abs(d) > 1e-4) lidPivot.rotation.x += d*Math.min(1, dt*3.2); }
     const pos = song.started ? song.pos : lastPos;
     struck.length = 0;
     if(song.started){
@@ -2984,7 +2989,7 @@ const orgel = (()=>{
   fan.children.forEach((c, i)=>{ if(c.isMesh) c.name = i === 0 ? 'Fan_Hub' : 'Fan_Blade_' + i; });
   barrel.children.forEach((c, i)=>{ if(c.isMesh && !c.name && c !== drumB) c.name = 'Barrel_Rim_' + i; });
   setTrack(TRACKS[0]);
-  return { update, setTrack, tipWorld, struck, arbor, get gwStep(){ return gwStep; }, get teeth(){ return teeth; },
+  return { update, setTrack, tipWorld, struck, arbor, setLidClosed:c=>{ lidTarget = c ? LID_CLOSED : LID_OPEN; }, get gwStep(){ return gwStep; }, get teeth(){ return teeth; },
     exportParts:()=>{
       if(pins) notes.forEach((nt, i)=>{ _pm.compose(nt.P, nt.Q, _ps.setScalar(1)); pins.setMatrixAt(i, _pm); nt.big = false; });
       return { cyl, shaft2, gov, greatWheel, arbor, lidPivot, pins, teeth, PIN_BASE };
