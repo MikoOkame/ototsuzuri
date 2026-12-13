@@ -180,6 +180,7 @@
   #toneGrid{ display:grid; grid-template-columns:1fr 1fr; gap:8px; }
   #toneGrid[hidden]{ display:none; }
   #toneGrid button{ font:inherit; font-size:13px; color:var(--ink); background:rgba(255,255,255,.06); border:1px solid var(--line); border-radius:10px; padding:12px 6px; cursor:pointer; }
+  #bgToggle.on{ border-color:var(--accent); background:rgba(255,212,148,.15); }
   #toneGrid button.on{ border-color:var(--accent); background:rgba(255,212,148,.15); }
   .sndRow{ padding:9px 8px; border-top:1px solid var(--line); }
   .sndRow .sndName{ font-size:14px; font-weight:700; }
@@ -242,6 +243,7 @@
     <div id="trackList"></div>
     <div id="toneGrid" hidden></div>
     <button class="modalCloseBtn" id="toneToggle">♪音一覧</button>
+    <button class="modalCloseBtn" id="bgToggle">画面を消しても聴く：OFF</button>
     <button class="modalCloseBtn" id="listCloseBtn">とじる</button>
   </div>
 </div>
@@ -1924,6 +1926,7 @@ const PARTS = ['melody','arp','pad','bass','bell','strings'];
 function trackInstruments(track){ return Object.assign({}, DEFAULT_INSTRUMENTS, track.instruments || {}); }
 
 function stopAllAudio(){
+  if(BG.on && BG.audio) BG.audio.pause();
   playGeneration++;
   if(bgmLoopTimer){ clearTimeout(bgmLoopTimer); bgmLoopTimer = null; }
   if(audioCtx && masterGain){
@@ -2050,6 +2053,7 @@ function advanceTrack(){
   playTrack(nextIdx, .8);
 }
 function playTrack(idx, gapSec){
+  if(BG.on){ bgPlay(idx); return; }   // 画面を消しても聴く再生のときは、書き出した音声で鳴らす
   if(gapSec === undefined) gapSec = .12;
   const ctx = ensureAudioCtx();
   if(!ctx) return;
@@ -2071,13 +2075,14 @@ function playTrack(idx, gapSec){
   updateNowPlaying(); updatePlayBtn(); renderTrackList();
 }
 function togglePlay(){
+  if(BG.on){ if(isPlaying) bgPause(); else bgPlay(currentTrackIdx); return; }
   if(isPlaying){ stopAllAudio(); return; }
   if(springOut){ const d = rewindSpring(); playTrack(currentTrackIdx, Math.max(.3, d + .15)); return; }   // 切れた後：巻き直す音を聞かせてから鳴らす
   playTrack(currentTrackIdx);
 }
 function nextTrack(){ playTrack((currentTrackIdx+1) % TRACKS.length); }
 function prevTrack(){ playTrack((currentTrackIdx-1+TRACKS.length) % TRACKS.length); }
-function windDown(){ if(isPlaying && !song.winding){ song.winding = true; song.windT = 0; } }
+function windDown(){ if(BG.on){ bgPause(); return; } if(isPlaying && !song.winding){ song.winding = true; song.windT = 0; } }
 
 /* ---- ゼンマイ（おやすみタイマー） ----
    既定は巻きっぱなし（∞）で止まらない（作業 BGM 向け）。
@@ -2206,8 +2211,8 @@ function windSfx(grips=1){
   return windPattern(ctx, sfxGain, ctx.currentTime + .03, grips) - ctx.currentTime;
 }
 setInterval(()=>{ springCheck(); updateSpringBtn(); }, 1000);
-function setVolume(v){ volume = v; if(masterGain) masterGain.gain.value = muted ? 0 : volume; if(toneBus) toneBus.gain.gain.value = muted ? 0 : volume; if(sfxGain) sfxGain.gain.value = muted ? 0 : volume*SFX_LEVEL; }
-function setMuted(m){ muted = m; if(masterGain) masterGain.gain.value = muted ? 0 : volume; if(toneBus) toneBus.gain.gain.value = muted ? 0 : volume; if(sfxGain) sfxGain.gain.value = muted ? 0 : volume*SFX_LEVEL; refreshMuteIcon(); }
+function setVolume(v){ volume = v; if(masterGain) masterGain.gain.value = muted ? 0 : volume; if(toneBus) toneBus.gain.gain.value = muted ? 0 : volume; if(sfxGain) sfxGain.gain.value = muted ? 0 : volume*SFX_LEVEL;  bgVol(); }
+function setMuted(m){ muted = m; if(masterGain) masterGain.gain.value = muted ? 0 : volume; if(toneBus) toneBus.gain.gain.value = muted ? 0 : volume; if(sfxGain) sfxGain.gain.value = muted ? 0 : volume*SFX_LEVEL; refreshMuteIcon();  bgVol(); }
 function cyclePlayMode(){
   playMode = playMode === 'single' ? 'all' : (playMode === 'all' ? 'shuffle' : 'single');
   updateModeBtn();
@@ -2351,6 +2356,61 @@ function showToneList(on){
   if(on) renderToneGrid();
 }
 toneToggle.addEventListener('click', ()=>showToneList(toneGrid.hidden));
+/* ---- 画面を消しても聴く（2026-12-13）----
+   iPhone は画面を消す・アプリを切り替えると Web Audio（いつもの合成の再生）を止める。この切り替えを入れている間だけ、
+   前もって書き出した音声（src/bgm/<曲の id>.m4a、1周ぶん。終わりの残響は頭に重ねてある）を <audio> で鳴らす。
+   ・曲の終わりで <audio> が止まると、裏では iOS が音を閉じて次の曲を鳴らせなくなる（報告あり）。だから loop にしておき、
+     頭へ戻ったのを timeupdate で見つけて、全曲モードなら次の曲へ差し替える。
+   ・ロック画面の曲名とボタンは Media Session。鳴り始めるたびに登録し直す（次の曲のボタンが更新されない報告への対処）。
+   ・この再生の間は、シリンダーと鳥の歌は止まる。ゼンマイの時間も進まない。iPhone では音量のつまみが効かない（端末の音量だけ） */
+const BG = { on:false, audio:null, idx:-1, last:0 };
+function bgAudioEl(){
+  if(!BG.audio){
+    const a = new Audio(); a.loop = true; a.preload = 'auto';
+    a.addEventListener('timeupdate', bgTick);
+    a.addEventListener('playing', bgSession);
+    BG.audio = a;
+  }
+  return BG.audio;
+}
+function bgVol(){ if(BG.audio) BG.audio.volume = muted ? 0 : volume; }
+function bgPlay(idx){
+  const a = bgAudioEl(), t = TRACKS[idx];
+  currentTrackIdx = idx;
+  song.track = t; song.pos = 0; song.started = false; orgel.setTrack(t);
+  if(BG.idx !== idx){ a.src = ROOT + 'src/bgm/' + t.id + '.m4a'; BG.idx = idx; }
+  BG.last = 0; bgVol();
+  const pr = a.play(); if(pr && pr.catch) pr.catch(()=>{});
+  isPlaying = true;
+  updateNowPlaying(); updatePlayBtn(); renderTrackList(); bgSession();
+}
+function bgPause(){ if(BG.audio) BG.audio.pause(); isPlaying = false; updatePlayBtn(); }
+function bgTick(){
+  const a = BG.audio; if(!BG.on || !a) return;
+  if(a.currentTime + 1 < BG.last){ BG.last = 0; if(playMode !== 'single'){ advanceTrack(); return; } }
+  BG.last = a.currentTime;
+}
+function bgSession(){
+  if(!('mediaSession' in navigator)) return;
+  const t = TRACKS[currentTrackIdx], ms = navigator.mediaSession;
+  try{
+    ms.metadata = new MediaMetadata({ title:t.title, artist:t.subtitle || '', album:'音綴り', artwork:[{ src:ROOT + 'icon-512.png', sizes:'512x512', type:'image/png' }] });
+    ms.setActionHandler('play', ()=>{ if(BG.on) bgPlay(currentTrackIdx); });
+    ms.setActionHandler('pause', ()=>bgPause());
+    ms.setActionHandler('nexttrack', ()=>nextTrack());
+    ms.setActionHandler('previoustrack', ()=>prevTrack());
+  }catch(e){}
+}
+const bgToggle = document.getElementById('bgToggle');
+function setBgMode(on){
+  const was = isPlaying;
+  if(on){ stopAllAudio(); BG.on = true; if(was) bgPlay(currentTrackIdx); }
+  else { if(BG.audio) BG.audio.pause(); BG.on = false; isPlaying = false; if(was) playTrack(currentTrackIdx); else updatePlayBtn(); }
+  bgToggle.textContent = '画面を消しても聴く：' + (on ? 'ON' : 'OFF');
+  bgToggle.classList.toggle('on', on);
+}
+bgToggle.addEventListener('click', ()=>setBgMode(!BG.on));
+
 listBtn.addEventListener('click', ()=>{ renderTrackList(); showToneList(false); listModal.classList.add('show'); });
 listCloseBtn.addEventListener('click', ()=>listModal.classList.remove('show'));
 listModal.addEventListener('click', e=>{ if(e.target === listModal) listModal.classList.remove('show'); });
@@ -3880,6 +3940,7 @@ document.getElementById('windBtn').addEventListener('click', windDown);
 if(PARAMS.has('debug')){   // 自動テスト用の覗き窓
   window.__song = song; window.__advance = ()=>advanceTrack(); window.__isPlaying = ()=>isPlaying; window.__nodes = ()=>activeNodes.length;
   window.__ctxState = ()=>audioCtx ? audioCtx.state : 'none'; window.__teeth = ()=>orgel.teeth.length;
+  window.__bg = BG; window.__setBg = setBgMode;
   window.__birds = birds; window.__camera = camera; window.__THREE = THREE;
   window.__spring = { live:()=>windSfxLive, render:async grips=>{   // 巻く音だけをオフラインで書き出す（確認用）
       const off = new OfflineAudioContext(1, 48000*3, 48000); const g = off.createGain(); g.gain.value = .9; g.connect(off.destination);
