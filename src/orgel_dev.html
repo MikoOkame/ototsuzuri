@@ -2404,6 +2404,29 @@ modeBtn.addEventListener('click', cyclePlayMode);
 document.getElementById('springBtn').addEventListener('click', toggleSpring);
 if(!SPRING_ON) document.getElementById('springBtn').style.display = 'none';
 window.addEventListener('blur', ()=>springWindEnd(false));   // 押したまま画面を離れたら巻くのをやめる
+/* ---- 公開版の更新に追従する（2026-12-13）----
+   iPhone のホーム画面に追加したアプリは、開き直しても古いページを使い続けることがある（Safari で URL を開けば新しいのに）。
+   開いたときと、アプリに戻ってきたときに、今のページを手元の写しを使わずに取りに行き、
+   中のスクリプトが今動いているものと違えば、取り直した写しで読み込み直す。同じ中身で何度も読み直さないよう、1回だけに抑える */
+async function checkPageUpdate(){
+  if(DEV || CAPTURE) return;
+  try{
+    const res = await fetch(location.href.split('#')[0], { cache:'reload' });
+    if(!res.ok) return;
+    const html = await res.text();
+    const m = html.match(/<script type="module">([\s\S]*?)<\/script>/);
+    const mine = document.querySelector('script[type="module"]');
+    if(!m || !mine || m[1] === mine.textContent) return;
+    let h = 0; for(let i = 0; i < m[1].length; i += 7) h = (h*31 + m[1].charCodeAt(i)) | 0;
+    const key = 'otsz_reloaded_for';
+    let done = null; try{ done = sessionStorage.getItem(key); }catch(e){}
+    if(done === String(h)) return;
+    try{ sessionStorage.setItem(key, String(h)); }catch(e){}
+    location.reload();
+  }catch(e){}
+}
+checkPageUpdate();
+document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) checkPageUpdate(); });
 document.addEventListener('visibilitychange', ()=>{
   if(!document.hidden && audioCtx && audioCtx.state === 'suspended' && isPlaying) audioCtx.resume();
 });
