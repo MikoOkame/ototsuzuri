@@ -4197,6 +4197,7 @@ if(PARAMS.has('export')){
       if(src.isLight || src.isPoints) return null;
       if(src.isMesh && src.material && src.material.visible === false) return null;   // 見えない当たり（巻き鍵のタップ用）
       if(src.isMesh && !Array.isArray(src.material) && isOutline(src.material)) return null;
+      if(src.isMesh && !Array.isArray(src.material) && src.material.blending === THREE.AdditiveBlending) return null;   // 演出の光（蓋の継ぎ目の光など）は形ではないので外す
       let node;
       if(src.isInstancedMesh){
         node = new THREE.Group();
