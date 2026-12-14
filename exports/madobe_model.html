@@ -3043,6 +3043,68 @@ const orgel = (()=>{
     } };
 })();
 
+/* ---- ユーザーが作ったオルゴールのモデル（途中。2026-12-14、制作版の ?orgel=fix で試す）----
+   src/model/orgel_fix.glb（ユーザーの FBX を Blender で GLB にしたもの。テクスチャ1枚）。
+   手で組んだオルゴールの部品を名前で探し、形と置き場所と材質をモデルのものに差し替える。動く部品（シリンダー・歯車・蓋・鍵）は
+   名前ごとに同じ部品なので、今の動かし方がそのまま使える。ピンと櫛歯は曲ごとに作るので差し替えない。
+   モデルに無い部品（箱の壁・脚・鍵穴など、ユーザーが1つにまとめたもの）は隠す。モデルにだけある部品は、同じ名前の親の下に足す */
+const ORGEL_MODEL = DEV && PARAMS.get('orgel') === 'fix' ? 'src/model/orgel_fix.glb' : null;
+if(ORGEL_MODEL) new GLTFLoader().load(ROOT + ORGEL_MODEL, gltf=>{
+  const K = ORGEL_SCALE, src = gltf.scene, used = new Set(), report = { swapped:0, hidden:0, added:0, missingParent:[] };
+  const skip = n=>/^(Pin_|Tooth)/.test(n);
+  let texMat = null;
+  const matOf = m=>{
+    if(!texMat){ const map = m.map || null; if(map){ map.colorSpace = THREE.SRGBColorSpace; map.flipY = false; }
+      texMat = inToon(0xffffff, map ? { map } : {}); }
+    return texMat;
+  };
+  const outlineOf = o=>o.children.find(c=>c.isMesh && c.material && c.material.isMeshBasicMaterial && c.material.side === THREE.BackSide);
+  const setGeom = (dst, g)=>{
+    const ol = outlineOf(dst);
+    let t = 0;
+    if(ol){ const ob = dst.geometry.boundingBox || (dst.geometry.computeBoundingBox(), dst.geometry.boundingBox); const sz = new THREE.Vector3(); ob.getSize(sz); t = sz.x > 1e-4 ? (ol.scale.x*sz.x - sz.x)/2 : 0; }
+    dst.geometry = g;
+    if(ol){ g.computeBoundingBox(); const sz = new THREE.Vector3(); g.boundingBox.getSize(sz);
+      ol.geometry = g; ol.scale.set(sz.x > 1e-4 ? (sz.x + 2*t)/sz.x : 1, sz.y > 1e-4 ? (sz.y + 2*t)/sz.y : 1, sz.z > 1e-4 ? (sz.z + 2*t)/sz.z : 1); }
+  };
+  /* 置き場所はモデルの中の「オルゴール全体から見た位置」で合わせる（ユーザーが部品の親を付け替えていても同じ所に来る） */
+  /* 動く部品（蓋・シリンダー・歯車・鍵・櫛歯）は、モデルを書き出した時の姿勢（回転 0）に一度戻してから合わせ、最後に元へ戻す */
+  const P0 = orgel.exportParts(), restParts = [P0.cyl, P0.shaft2, P0.gov, P0.greatWheel, P0.arbor, windKey.g, P0.lidPivot, ...P0.teeth.map(t=>t.pivot)].filter(Boolean);
+  const restSaved = restParts.map(o=>[o, o.rotation.clone()]); for(const [o] of restSaved) o.rotation.set(0, 0, 0);
+  src.updateMatrixWorld(true); orgelRoot.updateMatrixWorld(true);
+  const _t = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _m = new THREE.Matrix4(), _pi = new THREE.Matrix4(), _ri = new THREE.Matrix4().copy(orgelRoot.matrixWorld).invert();
+  const takeTRS = (dst, s)=>{
+    s.matrixWorld.decompose(_t, _q, _s); _t.multiplyScalar(1/K);
+    _m.compose(_t, _q, new THREE.Vector3(1, 1, 1));                                   // オルゴールの中での位置（組んだ時の単位）
+    _pi.multiplyMatrices(_ri, dst.parent.matrixWorld).invert();                         // 親の位置（オルゴールの中）を戻す
+    _m.premultiply(_pi).decompose(dst.position, dst.quaternion, _s);
+    dst.updateMatrixWorld(true);
+  };
+  src.traverse(s=>{
+    if(!s.name || skip(s.name) || s === src) return;
+    const dst = orgelRoot.getObjectByName(s.name);
+    if(s.isMesh){
+      const g = s.geometry.clone(); s.matrixWorld.decompose(_t, _q, _s); g.scale(_s.x/K, _s.y/K, _s.z/K);   // 部品に掛かった倍率（Maya の cm→m の 0.01 など）は形に焼き込む
+      if(dst && dst.isMesh){ setGeom(dst, g); dst.material = matOf(s.material); takeTRS(dst, s); used.add(dst); report.swapped++; }
+      else if(!dst){
+        const par = s.parent && (s.parent.name === 'Orgel' ? orgelRoot : orgelRoot.getObjectByName(s.parent.name));
+        if(par){ const m = new THREE.Mesh(g, matOf(s.material)); m.name = s.name; par.add(m); takeTRS(m, s); used.add(m); report.added++; (report.addedNames = report.addedNames || []).push(s.name); }
+        else report.missingParent.push(s.name);
+      }
+    }
+  });
+  for(const [o, r] of restSaved) o.rotation.copy(r);
+  orgelRoot.traverse(o=>{
+    if(!o.isMesh || used.has(o) || skip(o.name || '') || o.parent && used.has(o.parent) && outlineOf(o.parent) === o) return;
+    if(o.material && o.material.isMeshBasicMaterial && o.material.side === THREE.BackSide) return;   // 輪郭線は親に任せる
+    if(o.name && !src.getObjectByName(o.name) && !/^Lid_Seam/.test(o.name) && o.material && !o.material.isSpriteMaterial && o.material.blending !== THREE.AdditiveBlending){
+      o.visible = false; report.hidden++;
+    }
+  });
+  window.__orgelModel = report;
+}, undefined, e=>{ window.__orgelModel = { error:String(e) }; });
+
+
 /* ---- 巻き鍵（仮の箱の右側面。箱を差し替えるときはユーザーのモデルの鍵に替える）。タップでゼンマイを巻く ----
    軸（x 方向）とつまみ（蝶の羽の形）。香箱の軸の延長にあり（右の壁を抜けて中の軸につながる）、軸と一緒に回る。
    巻くと手前へ回る。鳴っている間は香箱車と同じ速さでゆっくり逆へ回る（ゼンマイが軸を戻し、爪車が香箱車を押すため） */
