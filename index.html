@@ -3060,7 +3060,10 @@ if(ORGEL_MODEL) new GLTFLoader().load(ROOT + ORGEL_MODEL, gltf=>{
     if(ol){ const ob = dst.geometry.boundingBox || (dst.geometry.computeBoundingBox(), dst.geometry.boundingBox); const sz = new THREE.Vector3(); ob.getSize(sz); t = sz.x > 1e-4 ? (ol.scale.x*sz.x - sz.x)/2 : 0; }
     dst.geometry = g;
     if(ol){ g.computeBoundingBox(); const sz = new THREE.Vector3(); g.boundingBox.getSize(sz);
-      ol.geometry = g; ol.scale.set(sz.x > 1e-4 ? (sz.x + 2*t)/sz.x : 1, sz.y > 1e-4 ? (sz.y + 2*t)/sz.y : 1, sz.z > 1e-4 ? (sz.z + 2*t)/sz.z : 1); }
+      ol.geometry = g; ol.scale.set(sz.x > 1e-4 ? (sz.x + 2*t)/sz.x : 1, sz.y > 1e-4 ? (sz.y + 2*t)/sz.y : 1, sz.z > 1e-4 ? (sz.z + 2*t)/sz.z : 1);
+      /* 形の中心が部品の原点からずれていると、原点を中心に膨らませた輪郭線が片側だけ太くなる（香箱で起きた）。形の中心を中心に膨らませる */
+      const c = new THREE.Vector3(); g.boundingBox.getCenter(c);
+      ol.position.set(c.x*(1 - ol.scale.x), c.y*(1 - ol.scale.y), c.z*(1 - ol.scale.z)); }
   };
   /* 置き場所はモデルの中の「オルゴール全体から見た位置」で合わせる（ユーザーが部品の親を付け替えていても同じ所に来る） */
   /* 動く部品（蓋・シリンダー・歯車・鍵・櫛歯）は、モデルを書き出した時の姿勢（回転 0）に一度戻してから合わせ、最後に元へ戻す */
