@@ -227,7 +227,7 @@
    - 単位は実寸の m（窓辺の 0.02 倍を形に焼き込む）。`MechAnchor`（機構の底面中心）の空オブジェクトを入れる。
    - 材質は色だけ（Brass／Brass_Dark／Steel／Steel_Dark／Lead／Wood／Wood_Dark／Inlay／Lining／Mirror／Keyhole／Pin）。トゥーンの陰影は Maya で付け直す。
 2. Blender（bpy 4.2）で GLB を読み、FBX に書き出す：`bpy.ops.export_scene.fbx(apply_unit_scale=True, apply_scale_options='FBX_SCALE_UNITS', axis_forward='-Z', axis_up='Y', object_types={'EMPTY','MESH'}, add_leaf_bones=False, bake_anim=False)`。FBX の単位は UnitScaleFactor 100（Maya では cm に換算される。外形は巻き鍵を含めて 28.7 × 13.4 × 22.4 cm）、Y が上。
-- 2026-12-14：今の版で書き出し直した → `exports/orgel_umiwatari_2026-12-14.fbx`（Blender は bpy 5.3.1、同じ設定。部品206・メッシュ168・外形 28.7 × 13.4 × 22.4 cm で、10月の版と同じ。書き出しから演出の光（加算合成の板。蓋の継ぎ目の光など）を外すようにした）。
+- 2026-12-14：今の版で書き出し直し、`assets/box/orgel_umiwatari.fbx` を差し替えた（ユーザーの許可）（Blender は bpy 5.3.1、同じ設定。部品206・メッシュ168・外形 28.7 × 13.4 × 22.4 cm で、10月の版と同じ。書き出しから演出の光（加算合成の板。蓋の継ぎ目の光など）を外すようにした）。
 - 書き出し済み：うみわたりのうた → `assets/box/orgel_umiwatari.fbx`（ユーザーの許可を得て追加）。2026-10-11 に、ゼンマイありきで組み直した機構で書き出し直した（櫛歯19本、部品206、メッシュ168、名前の無い部品・重複名なし。外形 28.7 × 13.4 × 22.4 cm。巻き鍵は右側面の後ろ寄り・低め）。
 
 ### 箱の差し替え
