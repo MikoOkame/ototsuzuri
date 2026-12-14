@@ -2839,15 +2839,17 @@ const orgel = (()=>{
   /* 光の形（2026-12-13 に作り直し。前は縁のはっきりした帯で、光に見えなかった）：継ぎ目に細い芯、上下へなだらかにぼける暈。
      帯の両端もぼかし、角で隣の面の帯と重ねて、角が切れないようにする */
   const seamTex = (()=>{
-    const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d'); const img = g.createImageData(256, 64);
+    /* iPhone では、透明に近い画素の色が崩れて虹色の点々になる（サンドボックスの決まり）。canvas を通さず ImageData に直接書き、
+       RGB は一色に固定してアルファだけ変える（2026-12-14） */
+    const img = new ImageData(256, 64);
     for(let y=0;y<64;y++) for(let x=0;x<256;x++){
       const v = (y + .5)/64 - .5, u = (x + .5)/256;
       const core = Math.exp(-Math.pow(v/.05, 2)), halo = Math.exp(-Math.pow(v/.17, 2))*.7;
       const ends = Math.min(1, u/.06, (1 - u)/.06);
       const a = Math.min(1, (core + halo)*ends*ends*(3 - 2*ends));
-      const i = (y*256 + x)*4; img.data[i] = 255; img.data[i+1] = 214 + 30*core; img.data[i+2] = 150 + 70*core; img.data[i+3] = Math.round(a*255);
+      const i = (y*256 + x)*4; img.data[i] = 255; img.data[i+1] = 226; img.data[i+2] = 170; img.data[i+3] = Math.round(a*255);
     }
-    g.putImageData(img, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+    const t = new THREE.Texture(img); t.premultiplyAlpha = false; t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t;
   })();
   const seamMat = new THREE.MeshBasicMaterial({ map:seamTex, transparent:true, opacity:0, blending:THREE.AdditiveBlending, depthWrite:false, fog:false });
   const SEAM_H = 1.6, SEAM_Y = WH - .25;
