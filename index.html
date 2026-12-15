@@ -2877,7 +2877,7 @@ const orgel = (()=>{
   const lidShutAmt = ()=>THREE.MathUtils.clamp((lidPivot.rotation.x - LID_OPEN)/(LID_CLOSED - LID_OPEN), 0, 1);
 
   /* ---- 曲ごとに作る部分：櫛歯とピン ---- */
-  const PIN_BASE = new THREE.Color(DEV && PARAMS.has('pinb') ? '#' + PARAMS.get('pinb') : 0xe2bd62),   // 2026-12-15 シリンダーの金に寄せた（元は白っぽい 0xc3c9d6）。?pinb=rrggbb で試す
+  const PIN_BASE = new THREE.Color(DEV && PARAMS.has('pinb') ? '#' + PARAMS.get('pinb') : 0xd8bf86),   // 2026-12-15 シリンダーの金に寄せた（元は白っぽい 0xc3c9d6）。?pinb=rrggbb で試す
          PIN_HOT = new THREE.Color(0xffd894), _pc = new THREE.Color();
   /* 弾いたピンの目立たせ方（?pinfx=0〜3 で比較）。0：色が淡い黄に変わるだけ（元）
      1：光る金色（色の 1 を超えた分を発光として足す。暗い時間帯でも光る）
