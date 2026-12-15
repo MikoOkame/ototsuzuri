@@ -2970,7 +2970,10 @@ const orgel = (()=>{
     struck.length = 0;
     if(song.started){
       const a = lastPos, b = pos;
-      for(const nt of notes){
+      /* 画面を閉じていた間に進んだ分を、戻った最初のコマでまとめて弾かない（音符が一度に噴き出していた。2026-12-15）。
+         1コマで曲が 0.5 秒ぶんより大きく進んだら、その間のピンは弾かずに位置だけ進める。普通の進み方とループの継ぎ目は 1コマで数十ミリ秒なので影響しない */
+      const span = ((b - a) % loopSec + loopSec) % loopSec;
+      if(span <= .5) for(const nt of notes){
         const hit = b >= a ? (nt.t >= a && nt.t < b) : (nt.t >= a || nt.t < b);   // [a, b)：曲の頭（0 秒）の音も弾く。同じ音を二度弾かない
         if(hit){ nt.age = 0; const tt = teeth[nt.tooth]; tt.age = 0; tt.amp = .09*(.35 + .65*Math.sqrt(song.speed)); struck.push(nt.tooth); }
       }
