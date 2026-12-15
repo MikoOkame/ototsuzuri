@@ -3070,7 +3070,7 @@ if(ORGEL_MODEL) new GLTFLoader().load(ROOT + ORGEL_MODEL, gltf=>{
      b：音写しのメカバードと同じ作り。MeshStandardMaterial（金属らしさ .75、粗さはノイズ 0.18〜0.55）に部屋の映り込み（RoomEnvironment）
      c：b を一段落とす（金属らしさ .55、映り込み .55 倍、粗さを上げる）。部屋の暖かい光に寄せ、宝物が鈍く光るくらい
      b・c も時間帯の明るさを色に掛ける（interior に入れる）ので、夜は映り込みごと暗くなる */
-  const METAL = DEV && /^[abc]$/.test(PARAMS.get('metal') || '') ? PARAMS.get('metal') : 'a';
+  const METAL = DEV && /^[abc]$/.test(PARAMS.get('metal') || '') ? PARAMS.get('metal') : 'c';
   let metalMat;
   if(METAL === 'a') metalMat = inToon(0xffffff, map ? { map } : {});
   else {
