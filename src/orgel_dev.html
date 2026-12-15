@@ -2627,6 +2627,7 @@ const orgel = (()=>{
   /* 素材。櫛と板は灰色寄りの鋼（青紫に寄せると樹脂に見える） */
   const brass = inToon(0xa98549), brassDk = inToon(0x7f6038);
   const steel = inToon(0xb6b8bb), steelDk = inToon(0x7a7c80), leadMat = inToon(0x55535c);
+  let bladeMat = steel;   // 櫛歯の材質。ユーザーのモデルのときは金属の材質に替える（setBladeMat）
 
   const mechRoot = new THREE.Group(); orgelRoot.add(mechRoot);
   const mech = new THREE.Group(); mechRoot.add(mech);
@@ -2906,7 +2907,7 @@ const orgel = (()=>{
     teeth = [];
     for(let i=0;i<n;i++){
       const pivot = new THREE.Group(); pivot.position.set(toothX(i), TIP_Y, COMB_ROOT); combGroup.add(pivot); pivot.name = 'Tooth_' + String(i+1).padStart(2,'0');
-      const t = new THREE.Mesh(new THREE.BoxGeometry(slot*.78, .08, TL), steel); t.name = pivot.name + '_Blade';
+      const t = new THREE.Mesh(new THREE.BoxGeometry(slot*.78, .08, TL), bladeMat); t.name = pivot.name + '_Blade';
       t.position.z = -TL/2; pivot.add(t); addOutline(t, .012, OUT_MECH);
       if(i < n/3){   // 低音側は裏の鉛で調律する
         const w = new THREE.Mesh(new THREE.BoxGeometry(slot*.66, .14, .6 - (i/(n/3))*.3), leadMat); w.name = pivot.name + '_Lead';
@@ -3033,7 +3034,9 @@ const orgel = (()=>{
   fan.children.forEach((c, i)=>{ if(c.isMesh) c.name = i === 0 ? 'Fan_Hub' : 'Fan_Blade_' + i; });
   barrel.children.forEach((c, i)=>{ if(c.isMesh && !c.name && c !== drumB) c.name = 'Barrel_Rim_' + i; });
   setTrack(TRACKS[0]);
-  return { update, setTrack, tipWorld, struck, arbor, setLidClosed:c=>{ lidTarget = c ? LID_CLOSED : LID_OPEN; },
+  return { update, setTrack, tipWorld, struck, arbor,
+    setBladeMat:m=>{ bladeMat = m; for(const t of teeth) for(const c of t.pivot.children) if(/_Blade$/.test(c.name)) c.material = m; },
+    setLidClosed:c=>{ lidTarget = c ? LID_CLOSED : LID_OPEN; },
     lidShut:()=>lidShutAmt() > .6,
     /* 閉じた蓋の継ぎ目の上（正面の縁のどこか）。音符はここから出す */
     seamPoint:out=>{ out.set((Math.random()*2 - 1)*(IW - .6), WH + .25, ID + WT + .1); boxRoot.localToWorld(out); seamPulse += .35; return out; }, get gwStep(){ return gwStep; }, get teeth(){ return teeth; },
@@ -3116,6 +3119,12 @@ if(ORGEL_MODEL) new GLTFLoader().load(ROOT + ORGEL_MODEL, gltf=>{
       nt.flipY = false; nt.wrapS = nt.wrapT = THREE.RepeatWrapping;
       for(const m of new Set([woodMat, liningMat, metalMat, plainMetalMat])){ m.normalMap = nt; m.normalScale.set(B, B); m.needsUpdate = true; }
     }); }
+  /* 櫛歯にも金属の質感（2026-12-15）。色は今の鋼の色、作りは金属 C と同じ（テクスチャなし） */
+  if(metalMat.isMeshStandardMaterial){
+    const bm = new THREE.MeshStandardMaterial({ color:0xb6b8bb, metalness:metalMat.metalness, roughness:1, roughnessMap:metalMat.roughnessMap, envMap:metalMat.envMap, envMapIntensity:metalMat.envMapIntensity });
+    interior.push({ m:bm, base:new THREE.Color(0xb6b8bb) }); bm.userData.base = interior[interior.length - 1].base;
+    orgel.setBladeMat(bm);
+  }
   boxInside.push(liningMat);
   const kindOf = n=>/Lining|Mirror/.test(n) ? liningMat : (/Emblem/.test(n) ? plainMetalMat : (/^Metal_|_Metal$/.test(n) ? metalMat : woodMat));
   /* 動く部品は書き出した時の姿勢（回転 0、蓋は閉じた姿勢）に一度戻してから合わせ、最後に元へ戻す */
