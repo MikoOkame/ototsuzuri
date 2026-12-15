@@ -2876,16 +2876,16 @@ const orgel = (()=>{
   const lidShutAmt = ()=>THREE.MathUtils.clamp((lidPivot.rotation.x - LID_OPEN)/(LID_CLOSED - LID_OPEN), 0, 1);
 
   /* ---- 曲ごとに作る部分：櫛歯とピン ---- */
-  const PIN_BASE = new THREE.Color(DEV && PARAMS.has('pinb') ? '#' + PARAMS.get('pinb') : 0xd8bf86),   // 2026-12-15 シリンダーの金に寄せた（元は白っぽい 0xc3c9d6）。?pinb=rrggbb で試す
+  const PIN_BASE = new THREE.Color(DEV && PARAMS.has('pinb') ? '#' + PARAMS.get('pinb') : 0x827355),   // 2026-12-15 シリンダーの金に寄せた（元は白っぽい 0xc3c9d6）。?pinb=rrggbb で試す
          PIN_HOT = new THREE.Color(0xffd894), _pc = new THREE.Color();
   /* 弾いたピンの目立たせ方（?pinfx=0〜3 で比較）。0：色が淡い黄に変わるだけ（元）
      1：光る金色（色の 1 を超えた分を発光として足す。暗い時間帯でも光る）
      2：1＋光っている間ピンが膨らむ  3：2＋光っているピンの周りに光の暈（かさ） */
   const PIN_FX = PARAMS.has('pinfx') ? parseInt(PARAMS.get('pinfx')) : 3;
   const PIN_GLOW = PARAMS.has('pinc') ? new THREE.Color(...PARAMS.get('pinc').split(',').map(Number)) : new THREE.Color(2.2, 2.15, 2.0);   // 2026-12-15 白く光るように（元は金 2.4,1.75,.55）。線形色。1 を超えた分が発光（調整用に ?pinc=r,g,b）
-  const PIN_TRAIL = PARAMS.has('pinw') ? parseFloat(PARAMS.get('pinw')) : 1.8;   // 弾いた後に光が残る回転角（rad）
+  const PIN_TRAIL = PARAMS.has('pinw') ? parseFloat(PARAMS.get('pinw')) : 1.0;   // 弾いた後に光が残る回転角（rad）
   const PIN_TRAIL_LV = PARAMS.has('pintr') ? parseFloat(PARAMS.get('pintr')) : .22;  // 残る光の強さ（弾いた瞬間＝1）
-  const PIN_FLASH = .45;   // 弾いた瞬間の強い光が消えるまでの秒数
+  const PIN_FLASH = .35;   // 弾いた瞬間の強い光が消えるまでの秒数
   let pinAct = 0;          // 再生中 1、止めるとゆっくり 0 へ（急に消さない）
   const pinGeo = new THREE.CylinderGeometry(.05, .05, .26, 6);
   const pinMat = toon(0xffffff);
