@@ -280,6 +280,7 @@
 <script type="module">
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
 const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -3068,7 +3069,37 @@ if(ORGEL_MODEL) new GLTFLoader().load(ROOT + ORGEL_MODEL, gltf=>{
   /* 材質 */
   let map = null; src.traverse(o=>{ if(!map && o.isMesh && o.material && o.material.map) map = o.material.map; });
   if(map){ map.colorSpace = THREE.SRGBColorSpace; map.flipY = false; }
-  const woodMat = inToon(0xffffff, map ? { map } : {}), metalMat = inToon(0xffffff, map ? { map } : {}), liningMat = inToon(0xffffff, map ? { map } : {});
+  const woodMat = inToon(0xffffff, map ? { map } : {}), liningMat = inToon(0xffffff, map ? { map } : {});
+  /* 金属の材質の比較（2026-12-15、?metal=a|b|c）
+     a：木と同じトゥーン（テクスチャの色だけ）
+     b：音写しのメカバードと同じ作り。MeshStandardMaterial（金属らしさ .75、粗さはノイズ 0.18〜0.55）に部屋の映り込み（RoomEnvironment）
+     c：b を一段落とす（金属らしさ .55、映り込み .55 倍、粗さを上げる）。部屋の暖かい光に寄せ、宝物が鈍く光るくらい
+     b・c も時間帯の明るさを色に掛ける（interior に入れる）ので、夜は映り込みごと暗くなる */
+  const METAL = DEV && /^[abc]$/.test(PARAMS.get('metal') || '') ? PARAMS.get('metal') : 'a';
+  let metalMat;
+  if(METAL === 'a') metalMat = inToon(0xffffff, map ? { map } : {});
+  else {
+    if(!window.__roomEnv){
+      const pm = new THREE.PMREMGenerator(renderer);
+      window.__roomEnv = pm.fromScene(new RoomEnvironment(), .04).texture; pm.dispose();
+    }
+    /* 粗さのノイズ（メカバードと同じ作り）：128px、3段の値ノイズを足して 0.18〜0.55。ImageData に直接書く */
+    const N = 128, img = new ImageData(N, N), val = (x, y, f, seed)=>{
+      const h = (i, j)=>{ const t = Math.sin((i*127.1 + j*311.7 + seed*74.7))*43758.5453; return t - Math.floor(t); };
+      const fx = x*f/N, fy = y*f/N, i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j;
+      const w = k=>((k%f)+f)%f, a = h(w(i), w(j)), b = h(w(i+1), w(j)), c = h(w(i), w(j+1)), d = h(w(i+1), w(j+1));
+      const su = u*u*(3 - 2*u), sv = v*v*(3 - 2*v); return a + (b - a)*su + (c - a)*sv + (a - b - c + d)*su*sv; };
+    const lo = METAL === 'c' ? .35 : .18, hi = METAL === 'c' ? .7 : .55;
+    for(let y=0;y<N;y++) for(let x=0;x<N;x++){
+      const n = (val(x, y, 8, 1)*.5 + val(x, y, 16, 2)*.3 + val(x, y, 32, 3)*.2);
+      const r = Math.round((lo + (hi - lo)*n)*255), k = (y*N + x)*4;
+      img.data[k] = img.data[k+1] = img.data[k+2] = r; img.data[k+3] = 255;
+    }
+    const rough = new THREE.Texture(img); rough.wrapS = rough.wrapT = THREE.RepeatWrapping; rough.repeat.set(4, 4); rough.needsUpdate = true;
+    metalMat = new THREE.MeshStandardMaterial({ color:0xffffff, map, metalness:METAL === 'c' ? .55 : .75, roughness:1, roughnessMap:rough,
+      envMap:window.__roomEnv, envMapIntensity:METAL === 'c' ? .55 : 1.2 });
+    interior.push({ m:metalMat, base:new THREE.Color(0xffffff) }); metalMat.userData.base = interior[interior.length - 1].base;
+  }
   boxInside.push(liningMat);
   const kindOf = n=>/Lining|Mirror/.test(n) ? liningMat : (/^Metal_|_Metal$/.test(n) ? metalMat : woodMat);
   /* 動く部品は書き出した時の姿勢（回転 0、蓋は閉じた姿勢）に一度戻してから合わせ、最後に元へ戻す */
