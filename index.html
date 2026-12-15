@@ -3090,7 +3090,7 @@ if(ORGEL_MODEL) new GLTFLoader().load(ROOT + ORGEL_MODEL, gltf=>{
       const r = Math.round((lo + (hi - lo)*n)*255), k = (y*N + x)*4;
       img.data[k] = img.data[k+1] = img.data[k+2] = r; img.data[k+3] = 255;
     }
-    const rough = new THREE.Texture(img); rough.wrapS = rough.wrapT = THREE.RepeatWrapping; rough.repeat.set(4, 4); rough.needsUpdate = true;
+    const rough = new THREE.Texture(img); rough.wrapS = rough.wrapT = THREE.RepeatWrapping; const GR = DEV && +PARAMS.get('grain') > 0 ? +PARAMS.get('grain') : 4; rough.repeat.set(GR, GR); rough.needsUpdate = true;
     metalMat = new THREE.MeshStandardMaterial({ color:0xffffff, map, metalness:METAL === 'c' ? .55 : .75, roughness:1, roughnessMap:rough,
       envMap:window.__roomEnv, envMapIntensity:METAL === 'c' ? .55 : 1.2 });
     interior.push({ m:metalMat, base:new THREE.Color(0xffffff) }); metalMat.userData.base = interior[interior.length - 1].base;
