@@ -26,6 +26,9 @@
     touch-action:none; -webkit-user-select:none; -webkit-touch-callout:none; user-select:none; -webkit-tap-highlight-color:transparent;
   }
   #c{ position:fixed; top:0; left:0; width:100%; height:100%; display:block; }
+  /* 開いたときの幕（2026-12-15）：更新の確認とオルゴールのモデルが済むまで、古い画面・手組みの箱を見せない */
+  #veil{ position:fixed; inset:0; z-index:9999; background:var(--bg); transition:opacity .6s; }
+  #veil.off{ opacity:0; pointer-events:none; }
   #paper{
     position:fixed; inset:0; pointer-events:none; opacity:.32; mix-blend-mode:multiply;
     background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .52  0 0 0 0 .47  0 0 0 0 .44  0 0 0 .6 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
@@ -200,6 +203,7 @@
 </head>
 <body>
 <canvas id="c" aria-label="海辺の町を見下ろす窓辺の風景"></canvas>
+<div id="veil"></div>
 <div id="paper"></div>
 <div id="vignette"></div>
 
@@ -2508,7 +2512,15 @@ window.addEventListener('blur', ()=>springWindEnd(false));   // 押したまま�
    iPhone のホーム画面に追加したアプリは、開き直しても古いページを使い続けることがある（Safari で URL を開けば新しいのに）。
    開いたときと、アプリに戻ってきたときに、今のページを手元の写しを使わずに取りに行き、
    中のスクリプトが今動いているものと違えば、取り直した写しで読み込み直す。同じ中身で何度も読み直さないよう、1回だけに抑える */
+const VEIL = { upd:false, model:false };
+function veilDone(k){ VEIL[k] = true; if(VEIL.upd && VEIL.model){ const v = document.getElementById('veil'); if(v && !v.classList.contains('off')){ v.classList.add('off'); setTimeout(()=>v.remove(), 800); } } }
+setTimeout(()=>{ veilDone('upd'); veilDone('model'); }, 8000);   // 何かが返ってこなくても、8秒で開ける
 async function checkPageUpdate(){
+  if(DEV || CAPTURE){ veilDone('upd'); return; }
+  let reloading = false;
+  try{ reloading = await checkPageUpdateInner(); }finally{ if(!reloading) veilDone('upd'); }
+}
+async function checkPageUpdateInner(){
   if(DEV || CAPTURE) return;
   try{
     const res = await fetch(location.href.split('#')[0], { cache:'reload' });
@@ -2522,8 +2534,9 @@ async function checkPageUpdate(){
     let done = null; try{ done = sessionStorage.getItem(key); }catch(e){}
     if(done === String(h)) return;
     try{ sessionStorage.setItem(key, String(h)); }catch(e){}
-    location.reload();
+    location.reload(); return true;
   }catch(e){}
+  return false;
 }
 checkPageUpdate();
 document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) checkPageUpdate(); });
@@ -3168,8 +3181,9 @@ if(ORGEL_MODEL) new GLTFLoader().load(ROOT + ORGEL_MODEL, gltf=>{
     report.added++; report.anchors[an === orgelRoot ? 'Orgel' : an.name] = (report.anchors[an === orgelRoot ? 'Orgel' : an.name] || 0) + 1;
   }
   for(const [o, r] of restSaved) o.rotation.copy(r);
-  window.__orgelModel = report;
-}, undefined, e=>{ window.__orgelModel = { error:String(e) }; });
+  window.__orgelModel = report; veilDone('model');
+}, undefined, e=>{ window.__orgelModel = { error:String(e) }; veilDone('model'); });
+if(!ORGEL_MODEL) veilDone('model');
 
 
 /* ---- 巻き鍵（仮の箱の右側面。箱を差し替えるときはユーザーのモデルの鍵に替える）。タップでゼンマイを巻く ----
