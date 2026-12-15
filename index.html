@@ -3122,8 +3122,8 @@ if(ORGEL_MODEL) new GLTFLoader().load(ROOT + ORGEL_MODEL, gltf=>{
     }); }
   /* 櫛歯にも金属の質感（2026-12-15）。色は今の鋼の色、作りは金属 C と同じ（テクスチャなし） */
   if(metalMat.isMeshStandardMaterial){
-    const bm = new THREE.MeshStandardMaterial({ color:0xb6b8bb, metalness:metalMat.metalness, roughness:1, roughnessMap:metalMat.roughnessMap, envMap:metalMat.envMap, envMapIntensity:metalMat.envMapIntensity });
-    interior.push({ m:bm, base:new THREE.Color(0xb6b8bb) }); bm.userData.base = interior[interior.length - 1].base;
+    const bm = new THREE.MeshStandardMaterial({ color:0xd2d4d7, metalness:metalMat.metalness, roughness:1, roughnessMap:metalMat.roughnessMap, envMap:metalMat.envMap, envMapIntensity:metalMat.envMapIntensity });
+    interior.push({ m:bm, base:new THREE.Color(0xd2d4d7) }); bm.userData.base = interior[interior.length - 1].base;
     orgel.setBladeMat(bm);
   }
   boxInside.push(liningMat);
