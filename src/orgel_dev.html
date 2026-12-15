@@ -3103,6 +3103,9 @@ if(ORGEL_MODEL) new GLTFLoader().load(ROOT + ORGEL_MODEL, gltf=>{
         md.data[i] = md.data[i+1] = md.data[i+2] = Math.round(k*255); md.data[i+3] = 255;
       }
       const mm = new THREE.Texture(md); mm.flipY = false; mm.needsUpdate = true; metalMat.metalnessMap = mm; metalMat.aoMap = mm;   // aoMap で穴の映り込み（間接光）も消す
+      /* 穴は粗さも 1 にして、直接の光のつやも消す（粗さのノイズとは UV の繰り返しが違うので、シェーダーで混ぜる） */
+      metalMat.onBeforeCompile = sh=>{ sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>',
+        '#include <roughnessmap_fragment>\n  roughnessFactor = mix(1.0, roughnessFactor, texture2D(metalnessMap, vMetalnessMapUv).b);'); };
     }catch(e){ console.warn('metal mask', e); } }
     plainMetalMat = metalMat.clone(); plainMetalMat.roughnessMap = null; plainMetalMat.roughness = (lo + hi)/2;
     interior.push({ m:plainMetalMat, base:new THREE.Color(0xffffff) }); plainMetalMat.userData.base = interior[interior.length - 1].base;
