@@ -3097,6 +3097,12 @@ if(ORGEL_MODEL) new GLTFLoader().load(ROOT + ORGEL_MODEL, gltf=>{
     plainMetalMat = metalMat.clone(); plainMetalMat.roughnessMap = null; plainMetalMat.roughness = (lo + hi)/2;
     interior.push({ m:plainMetalMat, base:new THREE.Color(0xffffff) }); plainMetalMat.userData.base = interior[interior.length - 1].base;
   }
+  /* 高さマップから作った法線マップ（src/model/orgel_normal.png、蓋の紋章の出っ張り。2026-12-15）。UV は色のテクスチャと同じ。?bump=数 で強さ */
+  { const B = DEV && PARAMS.get('bump') !== null && isFinite(+PARAMS.get('bump')) ? +PARAMS.get('bump') : 1;
+    new THREE.TextureLoader().load(ROOT + 'src/model/orgel_normal.png', nt=>{
+      nt.flipY = false; nt.wrapS = nt.wrapT = THREE.RepeatWrapping;
+      for(const m of new Set([woodMat, liningMat, metalMat, plainMetalMat])){ m.normalMap = nt; m.normalScale.set(B, B); m.needsUpdate = true; }
+    }); }
   boxInside.push(liningMat);
   const kindOf = n=>/Lining|Mirror/.test(n) ? liningMat : (/Emblem/.test(n) ? plainMetalMat : (/^Metal_|_Metal$/.test(n) ? metalMat : woodMat));
   /* 動く部品は書き出した時の姿勢（回転 0、蓋は閉じた姿勢）に一度戻してから合わせ、最後に元へ戻す */
