@@ -3102,7 +3102,7 @@ if(ORGEL_MODEL) new GLTFLoader().load(ROOT + ORGEL_MODEL, gltf=>{
         const L = .3*src[i] + .59*src[i+1] + .11*src[i+2], k = Math.max(0, Math.min(1, (L - 70)/40));   // 70 以下は穴、110 以上は金属
         md.data[i] = md.data[i+1] = md.data[i+2] = Math.round(k*255); md.data[i+3] = 255;
       }
-      const mm = new THREE.Texture(md); mm.flipY = false; mm.needsUpdate = true; metalMat.metalnessMap = mm;
+      const mm = new THREE.Texture(md); mm.flipY = false; mm.needsUpdate = true; metalMat.metalnessMap = mm; metalMat.aoMap = mm;   // aoMap で穴の映り込み（間接光）も消す
     }catch(e){ console.warn('metal mask', e); } }
     plainMetalMat = metalMat.clone(); plainMetalMat.roughnessMap = null; plainMetalMat.roughness = (lo + hi)/2;
     interior.push({ m:plainMetalMat, base:new THREE.Color(0xffffff) }); plainMetalMat.userData.base = interior[interior.length - 1].base;
