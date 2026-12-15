@@ -3043,14 +3043,14 @@ const orgel = (()=>{
     } };
 })();
 
-/* ---- ユーザーが作ったオルゴールのモデル（途中。制作版の ?orgel=fix で試す）----
+/* ---- ユーザーが作ったオルゴールのモデル（2026-12-15 から公開版でも使う。制作版の ?orgel=proc で手組みに戻す）----
    src/model/orgel_fix.glb（ユーザーの FBX を Blender で GLB にしたもの。テクスチャ1枚）。
    2026-12-15 に作り直し：箱と機構は、ユーザーのモデルをまるごと使う（部品のまとめ方や名前が版ごとに変わるので、名前で1つずつ差し替えない）。
    手で組んだ部品は、ピン・櫛歯・巻き鍵の当たり・演出の光だけ残して隠す。
    ユーザーのモデルの部品は、上にたどって最初に見つかった「同じ名前の動く部品の組（Lid・Cylinder・Barrel・GreatWheel・Gear2・Fan・WindKey など）」の下に付ける。
    だから蓋・シリンダー・歯車・鍵は今の動かし方のまま動く。名前の付いた組が無ければオルゴール全体の下に付く。
    材質はテクスチャ1枚のトゥーン。内張りと鏡（名前に Lining・Mirror）は箱の中の照り返しを掛け、金属（名前が Metal_ で始まる・_Metal で終わる）は別の材質にしておく（質感を足すため） */
-const ORGEL_MODEL = DEV && PARAMS.get('orgel') === 'fix' ? 'src/model/orgel_fix.glb' : null;
+const ORGEL_MODEL = DEV && PARAMS.get('orgel') === 'proc' ? null : 'src/model/orgel_fix.glb';   // 2026-12-15 公開版にも入れた。制作版の ?orgel=proc で手組みのモデルに戻せる
 if(ORGEL_MODEL) new GLTFLoader().load(ROOT + ORGEL_MODEL, gltf=>{
   const K = ORGEL_SCALE, src = gltf.scene, report = { added:0, hidden:0, anchors:{} };
   const isProcKeep = o=>{   // 残す手組みの部品：ピン（InstancedMesh）、櫛歯（Tooth…）、見えない当たり、演出の光
