@@ -3095,6 +3095,16 @@ if(ORGEL_MODEL) new GLTFLoader().load(ROOT + ORGEL_MODEL, gltf=>{
       envMap:window.__roomEnv, envMapIntensity:METAL === 'c' ? .55 : 1.2 });
     interior.push({ m:metalMat, base:new THREE.Color(0xffffff) }); metalMat.userData.base = interior[interior.length - 1].base;
     /* 紋章のプレート（名前に Emblem）はノイズなし。粗さはノイズの真ん中の値（2026-12-15） */
+    /* 穴（テクスチャの暗い所）は金属にしない：色のテクスチャの明るさから metalnessMap（B）を作る（2026-12-15） */
+    if(map && map.image && !PARAMS.has('nomask')){ try{
+      const im = map.image, w = im.width, h = im.height, cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+      const cx = cv.getContext('2d'); cx.drawImage(im, 0, 0); const src = cx.getImageData(0, 0, w, h).data, md = new ImageData(w, h);
+      for(let i=0;i<src.length;i+=4){
+        const L = .3*src[i] + .59*src[i+1] + .11*src[i+2], k = Math.max(0, Math.min(1, (L - 70)/40));   // 70 以下は穴、110 以上は金属
+        md.data[i] = md.data[i+1] = md.data[i+2] = Math.round(k*255); md.data[i+3] = 255;
+      }
+      const mm = new THREE.Texture(md); mm.flipY = false; mm.needsUpdate = true; metalMat.metalnessMap = mm;
+    }catch(e){ console.warn('metal mask', e); } }
     plainMetalMat = metalMat.clone(); plainMetalMat.roughnessMap = null; plainMetalMat.roughness = (lo + hi)/2;
     interior.push({ m:plainMetalMat, base:new THREE.Color(0xffffff) }); plainMetalMat.userData.base = interior[interior.length - 1].base;
   }
