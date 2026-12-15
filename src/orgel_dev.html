@@ -3070,8 +3070,8 @@ if(ORGEL_MODEL) new GLTFLoader().load(ROOT + ORGEL_MODEL, gltf=>{
      c：b を一段落とす（金属らしさ .55、映り込み .55 倍、粗さを上げる）。部屋の暖かい光に寄せ、宝物が鈍く光るくらい
      b・c も時間帯の明るさを色に掛ける（interior に入れる）ので、夜は映り込みごと暗くなる */
   const METAL = DEV && /^[abc]$/.test(PARAMS.get('metal') || '') ? PARAMS.get('metal') : 'c';
-  let metalMat;
-  if(METAL === 'a') metalMat = inToon(0xffffff, map ? { map } : {});
+  let metalMat, plainMetalMat;
+  if(METAL === 'a') metalMat = plainMetalMat = inToon(0xffffff, map ? { map } : {});
   else {
     if(!window.__roomEnv){
       const pm = new THREE.PMREMGenerator(renderer);
@@ -3093,9 +3093,12 @@ if(ORGEL_MODEL) new GLTFLoader().load(ROOT + ORGEL_MODEL, gltf=>{
     metalMat = new THREE.MeshStandardMaterial({ color:0xffffff, map, metalness:METAL === 'c' ? .55 : .75, roughness:1, roughnessMap:rough,
       envMap:window.__roomEnv, envMapIntensity:METAL === 'c' ? .55 : 1.2 });
     interior.push({ m:metalMat, base:new THREE.Color(0xffffff) }); metalMat.userData.base = interior[interior.length - 1].base;
+    /* 紋章のプレート（名前に Emblem）はノイズなし。粗さはノイズの真ん中の値（2026-12-15） */
+    plainMetalMat = metalMat.clone(); plainMetalMat.roughnessMap = null; plainMetalMat.roughness = (lo + hi)/2;
+    interior.push({ m:plainMetalMat, base:new THREE.Color(0xffffff) }); plainMetalMat.userData.base = interior[interior.length - 1].base;
   }
   boxInside.push(liningMat);
-  const kindOf = n=>/Lining|Mirror/.test(n) ? liningMat : (/^Metal_|_Metal$/.test(n) ? metalMat : woodMat);
+  const kindOf = n=>/Lining|Mirror/.test(n) ? liningMat : (/Emblem/.test(n) ? plainMetalMat : (/^Metal_|_Metal$/.test(n) ? metalMat : woodMat));
   /* 動く部品は書き出した時の姿勢（回転 0、蓋は閉じた姿勢）に一度戻してから合わせ、最後に元へ戻す */
   const P0 = orgel.exportParts(), restParts = [P0.cyl, P0.shaft2, P0.gov, P0.greatWheel, P0.arbor, windKey.g, P0.lidPivot, ...P0.teeth.map(t=>t.pivot)].filter(Boolean);
   const restSaved = restParts.map(o=>[o, o.rotation.clone()]); for(const [o] of restSaved) o.rotation.set(0, 0, 0);
