@@ -3084,13 +3084,13 @@ if(ORGEL_MODEL) new GLTFLoader().load(ROOT + ORGEL_MODEL, gltf=>{
       const fx = x*f/N, fy = y*f/N, i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j;
       const w = k=>((k%f)+f)%f, a = h(w(i), w(j)), b = h(w(i+1), w(j)), c = h(w(i), w(j+1)), d = h(w(i+1), w(j+1));
       const su = u*u*(3 - 2*u), sv = v*v*(3 - 2*v); return a + (b - a)*su + (c - a)*sv + (a - b - c + d)*su*sv; };
-    const lo = METAL === 'c' ? .35 : .18, hi = METAL === 'c' ? .7 : .55;
+    const lo = METAL === 'c' ? .4375 : .18, hi = METAL === 'c' ? .6125 : .55;  // c はノイズの幅を半分に（中心 .525、2026-12-15）
     for(let y=0;y<N;y++) for(let x=0;x<N;x++){
       const n = (val(x, y, 8, 1)*.5 + val(x, y, 16, 2)*.3 + val(x, y, 32, 3)*.2);
       const r = Math.round((lo + (hi - lo)*n)*255), k = (y*N + x)*4;
       img.data[k] = img.data[k+1] = img.data[k+2] = r; img.data[k+3] = 255;
     }
-    const rough = new THREE.Texture(img); rough.wrapS = rough.wrapT = THREE.RepeatWrapping; const GR = DEV && +PARAMS.get('grain') > 0 ? +PARAMS.get('grain') : 4; rough.repeat.set(GR, GR); rough.needsUpdate = true;
+    const rough = new THREE.Texture(img); rough.wrapS = rough.wrapT = THREE.RepeatWrapping; const GR = DEV && +PARAMS.get('grain') > 0 ? +PARAMS.get('grain') : 6; rough.repeat.set(GR, GR); rough.needsUpdate = true;
     metalMat = new THREE.MeshStandardMaterial({ color:0xffffff, map, metalness:METAL === 'c' ? .55 : .75, roughness:1, roughnessMap:rough,
       envMap:window.__roomEnv, envMapIntensity:METAL === 'c' ? .55 : 1.2 });
     interior.push({ m:metalMat, base:new THREE.Color(0xffffff) }); metalMat.userData.base = interior[interior.length - 1].base;
