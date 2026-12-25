@@ -62,7 +62,7 @@ textarea{width:100%;height:92px;font:13px/1.5 ui-monospace,Menlo,monospace;font-
 
 <section>
   <h2>出発点</h2>
-  <div class="row" id="pre"><button data-p="real">本物寄り</button><button data-p="soft">やわらかめ</button><button data-p="catchy">引っかかり強め</button></div>
+  <div class="row" id="pre"><button data-p="now">今の音綴り</button><button data-p="real">本物寄り</button><button data-p="soft">やわらかめ</button><button data-p="catchy">引っかかり強め</button></div>
 </section>
 
 <section>
@@ -131,7 +131,7 @@ async function loudness(p){
   return Math.sqrt(e/d.length);
 }
 let refLoud = null; const levels = new Map();
-async function levelOf(p){   // 今の音と同じ大きさになる倍率
+async function levelOf(p){   // 前の音と同じ大きさになる倍率
   const k = JSON.stringify(p); if(levels.has(k)) return levels.get(k);
   refLoud ??= await loudness(null);
   const v = refLoud/Math.max(1e-6, await loudness(p)); levels.set(k, v); return v;
@@ -219,7 +219,7 @@ $('neither').onclick = ()=>newPair(true);
 
 /* ---- 画面 ---- */
 function drawAB(){
-  const L = tab === 'pick' ? [['1', '1'], ['2', '2'], ['now', '今の音']] : [['now', '今の音'], ['tune', '調整中']];
+  const L = tab === 'pick' ? [['1', '1'], ['2', '2'], ['now', '前の音']] : [['now', '前の音'], ['tune', '調整中']];
   $('ab').replaceChildren(...L.map(([k, n])=>{ const b = document.createElement('button'); b.textContent = n; b.className = hear === k ? 'on' : ''; b.setAttribute('aria-pressed', hear === k);
     b.onclick = ()=>{ hear = k; drawAB(); if(!playing) start(pos || firstNote()); }; return b; }));
 }

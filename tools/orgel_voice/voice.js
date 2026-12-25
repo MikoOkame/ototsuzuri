@@ -131,6 +131,7 @@ function pluck(V, t0, midi, vel, track = x=>x){
 }
 /* 出発点。real はド5 の録音を測った値（ringHi・damp は録音から分からないので推測） */
 const PRESETS = {
+  now:{ attack:.5, click:-20, clickHz:3400, clickLen:5, touch:-21, touchLen:3, touchHz:4800, grain:0, damp:80, buzz:-50, h2:-24, h3:-21, metal:-6, beat:0, shelf:-4, ring:.33, ringHi:30, hi:100, box:-15, rev:150 },   // 音綴りの音色3（src の MB3 と同じ値）
   real:{ attack:1, click:-10, clickHz:7200, clickLen:12, touch:-20, touchLen:6, touchHz:1900, grain:80, damp:90, buzz:-50, h2:-25, h3:-43, metal:-60, beat:0, shelf:0, ring:.33, ringHi:30, hi:100, box:-50, rev:100 },
   soft:{ attack:3, click:-20, clickHz:5000, clickLen:10, touch:-26, touchLen:8, touchHz:1900, grain:60, damp:80, buzz:-50, h2:-25, h3:-36, metal:-50, beat:0, shelf:-3, ring:.36, ringHi:30, hi:100, box:-24, rev:100 },
   catchy:{ attack:1, click:-12, clickHz:5500, clickLen:14, touch:-12, touchLen:18, touchHz:2600, grain:95, damp:95, buzz:-24, h2:-25, h3:-40, metal:-46, beat:0, shelf:-1, ring:.36, ringHi:30, hi:100, box:-26, rev:100 },
