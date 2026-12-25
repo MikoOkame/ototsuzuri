@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<!-- 音綴りのオルゴールの音を調整するツール。tools/orgel_voice/build.mjs が作る。直すのは tools/orgel_voice/ の template.html と voice.js -->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>オルゴールの音</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#e4e6dc;--ink:#1d2420;--rule:#6d745f;--sea:#1d2a2c;--trace:#e8ecd6;--real:#c9975b;--lab:#8fa3a0;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--paper:#151a18;--ink:#dfe3d3;--rule:#8a957f;--sea:#0d1415;color-scheme:dark}}
+*{box-sizing:border-box;border-radius:0;touch-action:manipulation}
+[hidden]{display:none!important}
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;margin:0;background:var(--paper);color:var(--ink);font:400 15px/1.7 "Shippori Mincho","Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif}
+main{max-width:720px;margin:0 auto;padding:calc(20px + env(safe-area-inset-top,0px)) 18px calc(190px + env(safe-area-inset-bottom,0px))}
+h1{font-size:1.5rem;font-weight:600;letter-spacing:.12em;margin:0 0 6px;padding-bottom:10px;border-bottom:1px solid var(--ink)}
+h2{margin:0 0 4px;font-size:.85rem;font-weight:400;letter-spacing:.2em;color:var(--rule)}
+section{border-top:1px solid var(--rule);margin-top:18px;padding-top:10px}
+section:first-of-type{border-top:0}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;align-items:center}
+button,select,textarea{font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--ink);padding:7px 14px;min-height:42px}
+button{cursor:pointer}
+button.on,button.pri{background:var(--ink);color:var(--paper)}
+button:disabled{opacity:.35}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+select{-webkit-appearance:none;appearance:none;font-size:16px;flex:1;min-width:0}
+.seg{display:flex}.seg button{flex:1}.seg button+button{border-left:0}
+.full{width:100%}
+.tabs{display:flex;margin:14px 0 0}.tabs button{flex:1}.tabs button+button{border-left:0}
+canvas{display:block;width:100%;height:150px;background:var(--sea);margin-top:10px}
+.key{display:flex;gap:18px;font-size:.8rem;color:var(--rule);margin-top:4px}
+.key i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:6px}
+.pick{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.pick button{min-height:64px;font-size:1.1rem}
+.st{color:var(--rule);min-height:1.7em;margin:6px 0}
+.ln{display:grid;grid-template-columns:8rem 1fr 4.6rem;align-items:center;gap:10px;min-height:44px}
+.ln output{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:30px;background:transparent;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:1px;background:var(--ink)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:11px;height:22px;background:var(--ink);border:0;margin-top:-11px}
+input[type=range]::-moz-range-track{height:1px;background:var(--ink)}
+input[type=range]::-moz-range-thumb{width:11px;height:22px;background:var(--ink);border:0}
+textarea{width:100%;height:92px;font:13px/1.5 ui-monospace,Menlo,monospace;font-size:16px;-webkit-user-select:text;user-select:text;-webkit-touch-callout:default;resize:none}
+#bar{position:fixed;left:0;right:0;bottom:0;background:var(--paper);border-top:1px solid var(--ink);padding:8px 18px calc(8px + env(safe-area-inset-bottom,0px));z-index:5}
+#bar>div{max-width:684px;margin:0 auto}
+#play{min-width:78px}
+#ab{flex:1}#ab button{min-height:48px;padding:7px 6px}
+#pos{height:26px}
+</style>
+</head>
+<body>
+<main>
+<h1>オルゴールの音</h1>
+<div class="tabs"><button id="tp" class="on">くらべて選ぶ</button><button id="ts">つまみで直す</button></div>
+
+<section id="pick">
+  <div class="st" id="pn"></div>
+  <div class="pick"><button id="w1">1がいい</button><button id="w2">2がいい</button></div>
+  <div class="row"><button id="same">違いが分からない</button><button id="neither">どちらも嫌</button></div>
+</section>
+
+<section id="sl" hidden></section>
+
+<section>
+  <h2>出発点</h2>
+  <div class="row" id="pre"><button data-p="real">本物寄り</button><button data-p="soft">やわらかめ</button><button data-p="catchy">引っかかり強め</button></div>
+</section>
+
+<section>
+  <h2>ド5の鳴り始め</h2>
+  <canvas id="cv"></canvas>
+  <div class="key"><span><i style="background:var(--real)"></i>本物</span><span><i style="background:var(--lab)"></i>調整中</span></div>
+  <div class="row"><button id="rr">本物の録音</button><button id="rm">調整中のド5</button></div>
+</section>
+
+<section>
+  <h2>とっておく</h2>
+  <div class="row" id="kept"></div>
+  <div class="row"><button id="keep">Keep</button><button id="undo">Undo</button><button id="copy">Copy</button><button id="load">Load</button></div>
+  <textarea id="tx" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="音の値"></textarea>
+  <div class="st" id="ms" role="status"></div>
+</section>
+</main>
+
+<div id="bar"><div>
+  <input type="range" id="pos" min="0" max="1000" value="0" aria-label="曲の位置">
+  <div class="row" style="margin:0 0 8px"><select id="song" aria-label="曲"></select>
+    <span class="seg" id="md"><button data-m="all" class="on">全部</button><button data-m="mel">旋律</button></span></div>
+  <div class="row" style="margin:0;flex-wrap:nowrap"><button id="play" class="pri">Play</button><span class="seg" id="ab"></span></div>
+</div></div>
+
+<script>
+'use strict';
+const PARAMS = new URLSearchParams(''), DEV = false, CAPTURE = false, CAP = {};
+let sfxGain = null;   // 写しが参照する名前だけ置く
+/*@TRACKS*/
+/* ==== ここから音綴り（src/orgel_dev.html）の音源の写し ==== */
+/*@NOISE*/
+/*@ENGINE*/
+/* ==== 写しここまで ==== */
+/*@VOICE*/
+const REAL_WAV = '/*@REAL*/';
+
+const $ = id=>document.getElementById(id);
+/* ---- 状態 ---- */
+let P = { ...PRESETS.real }, kept = [], hist = [], tab = 'pick', pair = null, round = 0, step = .22, hear = '1';
+const KEY = 'orgel_voice_v1';
+const clean = o=>{ const r = {}; for(const [k,, a, b] of DEFS){ const v = +o[k]; r[k] = Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : PRESETS.real[k]; } return r; };
+try{ const s = JSON.parse(localStorage.getItem(KEY)); if(s && s.P){ P = clean(s.P); kept = (s.kept || []).map(clean); round = s.round || 0; } }catch(e){}
+const save = ()=>{ try{ localStorage.setItem(KEY, JSON.stringify({ P, kept, round })); }catch(e){} };
+const push = ()=>{ hist.push(JSON.stringify({ P, round, step })); if(hist.length > 100) hist.shift(); };
+
+/* ---- 値とつまみの位置（0〜1） ---- */
+const toU = (d, v)=>d[7] === 'log' ? Math.log(v/d[2])/Math.log(d[3]/d[2]) : (v - d[2])/(d[3] - d[2]);
+const fromU = (d, u)=>{ u = Math.min(1, Math.max(0, u)); const v = d[7] === 'log' ? d[2]*Math.pow(d[3]/d[2], u) : d[2] + (d[3] - d[2])*u; return +Math.min(d[3], Math.max(d[2], Math.round(v/d[4])*d[4])).toFixed(3); };
+const show = (d, v)=>d[5] === 'dB' && v <= d[2] ? 'なし' : d[5] === '±dB' ? (v > 0 ? '+' : '') + v + ' dB' : v + (d[5] === '%' ? '' : ' ') + d[5];
+
+/* ---- 音量を揃える：同じ7音を鳴らして、耳の感度に近い重みで大きさを測る ---- */
+const SR = 48000, TEST = [69, 74, 79, 83, 86, 88, 91];
+function swapGlobals(ctx, out, fn){   // 音綴りの関数は外側の変数に鳴らすので、測る間だけ差し替える（同期で終わる）
+  const s = [audioCtx, masterGain, reverbConvolver, activeNodes];
+  audioCtx = ctx; masterGain = out; reverbConvolver = null; activeNodes = [];
+  try{ fn(); } finally{ [audioCtx, masterGain, reverbConvolver, activeNodes] = s; }
+}
+async function loudness(p){
+  const off = new OfflineAudioContext(1, SR*3.4, SR), hs = off.createBiquadFilter(), hp = off.createBiquadFilter();
+  hs.type = 'highshelf'; hs.frequency.value = 1500; hs.gain.value = 4; hp.type = 'highpass'; hp.frequency.value = 60; hs.connect(hp); hp.connect(off.destination);
+  const V = p ? makeVoice(off, hs, null, p) : null;
+  const go = ()=>TEST.forEach((m, i)=>{ const t = .1 + i*.4; V ? pluck(V, t, m, 68) : playMusicBoxNote2(t, m, .4, 68); });
+  V ? go() : swapGlobals(off, hs, go);
+  const d = (await off.startRendering()).getChannelData(0); let e = 0; for(const x of d) e += x*x;
+  return Math.sqrt(e/d.length);
+}
+let refLoud = null; const levels = new Map();
+async function levelOf(p){   // 今の音と同じ大きさになる倍率
+  const k = JSON.stringify(p); if(levels.has(k)) return levels.get(k);
+  refLoud ??= await loudness(null);
+  const v = refLoud/Math.max(1e-6, await loudness(p)); levels.set(k, v); return v;
+}
+
+/* ---- 鳴らす ---- */
+const voices = {}; let timer = 0, gen = 0, playing = false, pos = 0, mode = 'all', probe = null;
+const LIST = [...TRACKS.map(t=>({ id:t.id, name:t.title, track:t })),
+  { id:'scale', name:'音階', track:{ loopSec:7.2, melody:[72,74,76,77,79,81,83,84,83,81,79,77,76,74,72].map((m, i)=>[i*.45, m, .45, 68]) } },
+  { id:'again', name:'同じ音の連打', track:{ loopSec:6.4, melody:[74,74,74,74,81,81,81,81,86,86,86,86,79,79,74].map((m, i)=>[i*.4, m, .4, 68]) } }];
+let item = LIST[0];
+function ready(){
+  const ctx = ensureAudioCtx(); if(ctx.state !== 'running') ctx.resume();
+  for(const k of ['tune', '1', '2']) voices[k] ??= makeVoice(ctx, masterGain, reverbIn, P);
+  apply(); return ctx;
+}
+async function apply(){   // 今の値を音の出口へ。倍率は測り終わってから入れる
+  if(!voices.tune) return;
+  for(const [k, p] of [['tune', P], ['1', pair && pair[0]], ['2', pair && pair[1]]]) if(p){
+    const V = voices[k], key = JSON.stringify(p); if(V.key === key) continue;
+    V.key = key; V.set(p, levels.get(key) ?? V.level.gain.value);
+    levelOf(p).then(l=>{ if(V.key === key) V.level.gain.value = l; });
+  }
+}
+function melody(at, m, d, v){
+  if(hear === 'now') playMusicBoxNote2(at, m, d, v); else pluck(voices[hear], at, m, v, trackNode);
+}
+function stop(){
+  gen++; clearTimeout(timer); playing = false; $('play').textContent = 'Play';
+  if(!audioCtx) return;
+  const n = audioCtx.currentTime, g = masterGain.gain; g.cancelScheduledValues(n); g.setValueAtTime(g.value, n); g.linearRampToValueAtTime(0, n + .03);
+  for(const x of activeNodes) try{ x.stop(n + .035); }catch(e){}
+  activeNodes = []; for(const k in voices) voices[k].teeth.clear();
+}
+function start(from){
+  if(playing) stop();
+  const ctx = ready(), my = ++gen, tr = item.track, insts = trackInstruments(tr); previewTrack = tr;
+  const flat = [];
+  for(const part of PARTS) for(const e of tr[part] || []) if(part === 'melody' || mode === 'all') flat.push({ t:e[0], e, fn:part === 'melody' ? melody : INSTRUMENTS[insts[part]] });
+  flat.sort((a, b)=>a.t - b.t);
+  const t0 = ctx.currentTime + .12 - from; let loop = 0, i = flat.findIndex(x=>x.t >= from - .001); if(i < 0){ i = 0; loop = 1; }
+  masterGain.gain.cancelScheduledValues(ctx.currentTime); masterGain.gain.setValueAtTime(0, ctx.currentTime + .036); masterGain.gain.linearRampToValueAtTime(volume, ctx.currentTime + .05);
+  playing = true; $('play').textContent = 'Stop';
+  const tick = ()=>{
+    if(my !== gen) return;
+    const now = ctx.currentTime; pos = Math.max(0, now - t0) % tr.loopSec; if(!dragging) $('pos').value = pos/tr.loopSec*1000;
+    for(;;){
+      const x = flat[i], at = t0 + loop*tr.loopSec + x.t; if(at > now + .16) break;
+      if(at > now - .05) x.fn(Math.max(at, now), x.e[1], x.e[2], x.e[3]);   // 画面を離れて戻ったときに溜まった音は飛ばす
+      if(++i >= flat.length){ i = 0; loop++; }
+    }
+    timer = setTimeout(tick, 25);
+  };
+  tick();
+}
+const firstNote = ()=>Math.max(0, item.track.melody[0][0] - .3);
+
+/* ---- くらべて選ぶ：今いちばんの音と、それを一組だけ動かした音を、順を伏せて並べる ---- */
+const GROUPS = ['hit', 'touch', 'space', 'tone', 'hit', 'touch', 'again', 'space', 'tone'];
+function vary(base, group, amount){
+  const q = { ...base }; let far = 0;
+  for(let n=0; n<20 && far < amount*.9; n++){
+    far = 0;
+    for(const d of DEFS){
+      if(d[6] !== group || (d[0] === 'rev' || d[0] === 'hi') && Math.random() < .6) continue;
+      const u = toU(d, base[d[0]]); let k = (Math.random()*2 - 1)*amount*1.6;
+      if(u + k < 0 || u + k > 1) k = -k;
+      q[d[0]] = fromU(d, u + k); far = Math.max(far, Math.abs(toU(d, q[d[0]]) - u));
+    }
+  }
+  return q;
+}
+function newPair(both){
+  const g = GROUPS[round % GROUPS.length], a = both ? vary(P, g, step*1.5) : { ...P }, b = vary(P, g, step*(both ? 1.5 : 1));
+  const flip = Math.random() < .5; pair = flip ? [b, a] : [a, b]; pair.group = g;
+  hear = '1'; $('pn').textContent = (round + 1) + '回目'; apply(); drawAB();
+}
+function choose(i){
+  push(); const changed = JSON.stringify(pair[i]) !== JSON.stringify(P);
+  P = { ...pair[i] }; step = Math.min(.35, Math.max(.07, step*(changed ? 1.05 : .93))); round++; changedP(); newPair();
+}
+$('w1').onclick = ()=>choose(0); $('w2').onclick = ()=>choose(1);
+$('same').onclick = ()=>{ push(); step = Math.min(.35, step*1.15); round++; save(); newPair(); };
+$('neither').onclick = ()=>newPair(true);
+
+/* ---- 画面 ---- */
+function drawAB(){
+  const L = tab === 'pick' ? [['1', '1'], ['2', '2'], ['now', '今の音']] : [['now', '今の音'], ['tune', '調整中']];
+  $('ab').replaceChildren(...L.map(([k, n])=>{ const b = document.createElement('button'); b.textContent = n; b.className = hear === k ? 'on' : ''; b.setAttribute('aria-pressed', hear === k);
+    b.onclick = ()=>{ hear = k; drawAB(); if(!playing) start(pos || firstNote()); }; return b; }));
+}
+function setTab(t){
+  tab = t; $('pick').hidden = t !== 'pick'; $('sl').hidden = t === 'pick'; $('tp').className = t === 'pick' ? 'on' : ''; $('ts').className = t === 'pick' ? '' : 'on';
+  if(t === 'pick') newPair(); else { hear = 'tune'; drawAB(); }
+}
+$('tp').onclick = ()=>setTab('pick'); $('ts').onclick = ()=>setTab('sl');
+const rows = {};
+for(const d of VOICE_DEFS){
+  if(d.length === 1){ const h = document.createElement('h2'); h.textContent = d[0]; h.style.marginTop = '14px'; $('sl').append(h); continue; }
+  const l = document.createElement('label'), s = document.createElement('span'), i = document.createElement('input'), o = document.createElement('output');
+  l.className = 'ln'; s.textContent = d[1]; i.type = 'range'; i.min = 0; i.max = 1000; l.append(s, i, o); $('sl').append(l); rows[d[0]] = { d, i, o };
+  let before = false;
+  i.oninput = ()=>{ if(!before){ push(); before = true; } P[d[0]] = fromU(d, i.value/1000); o.textContent = show(d, P[d[0]]); later(); };
+  i.onchange = ()=>{ before = false; changedP(); };
+}
+let lt = 0; function later(){ clearTimeout(lt); lt = setTimeout(()=>{ apply(); draw(); }, 70); }
+function changedP(){
+  for(const k in rows){ const { d, i, o } = rows[k]; i.value = toU(d, P[k])*1000; o.textContent = show(d, P[k]); }
+  for(const b of $('pre').children) b.className = JSON.stringify(P) === JSON.stringify(PRESETS[b.dataset.p]) ? 'on' : '';
+  $('undo').disabled = !hist.length; save(); apply(); draw();
+}
+$('pre').onclick = e=>{ const p = e.target.dataset.p; if(!p) return; push(); P = { ...PRESETS[p] }; step = .22; changedP(); if(tab === 'pick') newPair(); };
+$('undo').onclick = ()=>{ if(!hist.length) return; const h = JSON.parse(hist.pop()); P = h.P; round = h.round; step = h.step; changedP(); if(tab === 'pick') newPair(); };
+function drawKept(){
+  $('kept').replaceChildren(...kept.map((k, n)=>{ const b = document.createElement('button'); b.textContent = '音 ' + (n + 1); b.onclick = ()=>{ push(); P = { ...k }; changedP(); if(tab === 'pick') newPair(); }; return b; }));
+}
+const msg = t=>{ $('ms').textContent = t; };
+$('keep').onclick = ()=>{ kept.push({ ...P }); save(); drawKept(); msg('音 ' + kept.length + ' にとっておいた。'); };
+$('copy').onclick = async ()=>{
+  const lv = await levelOf(P), text = JSON.stringify({ orgel:1, P, level:+lv.toFixed(3) }); $('tx').value = text;
+  try{ await navigator.clipboard.writeText(text); msg('コピーした。'); }catch(e){ $('tx').focus(); $('tx').select(); let ok = false; try{ ok = document.execCommand('copy'); }catch(e2){} msg(ok ? 'コピーした。' : '上の文字を長押しでコピー。'); }
+};
+$('load').onclick = ()=>{ try{ const o = JSON.parse($('tx').value); if(!o.P) throw 0; push(); P = clean(o.P); changedP(); if(tab === 'pick') newPair(); msg('読み込んだ。'); }catch(e){ msg('上の欄に、コピーした文字を貼ってから。'); } };
+
+for(const [n, x] of LIST.entries()) $('song').add(new Option(x.name, n));
+$('song').onchange = ()=>{ const was = playing; stop(); item = LIST[$('song').value]; pos = firstNote(); $('pos').value = pos/item.track.loopSec*1000; if(was) start(pos); };
+$('md').onclick = e=>{ const m = e.target.dataset.m; if(!m) return; mode = m; for(const b of $('md').children) b.className = b.dataset.m === m ? 'on' : ''; if(playing) start(pos); };
+$('play').onclick = ()=>{ if(playing) stop(); else start(pos || firstNote()); };
+let dragging = false;
+$('pos').oninput = ()=>{ dragging = true; }; $('pos').onchange = ()=>{ dragging = false; pos = $('pos').value/1000*item.track.loopSec; if(playing) start(pos); };
+
+/* ---- 本物の録音と並べる ---- */
+let realBuf = null, dg = 0;
+const realReady = (async ()=>{
+  const b = Uint8Array.from(atob(REAL_WAV), c=>c.charCodeAt(0)), v = new DataView(b.buffer), n = (b.length - 44)/2, f = new Float32Array(n);
+  for(let i=0;i<n;i++) f[i] = v.getInt16(44 + i*2, true)/32768; realBuf = f; draw();
+})();
+async function renderC5(){
+  const off = new OfflineAudioContext(1, SR*2.2, SR), V = makeVoice(off, off.destination, null, P); pluck(V, .08, 72, 68); return (await off.startRendering()).getChannelData(0);
+}
+const rms = d=>{ let e = 0; for(const x of d) e += x*x; return Math.sqrt(e/d.length); };
+async function once(d){
+  stop(); const ctx = ready(); await realReady; const my = ++gen, b = ctx.createBuffer(1, d.length, SR); b.getChannelData(0).set(d);
+  const k = .06/rms(d), s = trackNode(ctx.createBufferSource()), g = ctx.createGain(); g.gain.value = k; s.buffer = b; s.connect(g); g.connect(masterGain);
+  const t = ctx.currentTime + .05; masterGain.gain.cancelScheduledValues(0); masterGain.gain.setValueAtTime(volume, t); if(my === gen) s.start(t);
+}
+$('rr').onclick = ()=>{ ensureAudioCtx().resume(); if(realBuf) once(realBuf); }; $('rm').onclick = ()=>{ ensureAudioCtx().resume(); renderC5().then(once); };
+
+async function draw(){
+  const my = ++dg, mine = await renderC5(); if(my !== dg || !realBuf) return;
+  const c = $('cv'), r = Math.min(3, devicePixelRatio || 1), W = c.clientWidth, H = 150; c.width = W*r; c.height = H*r; const g = c.getContext('2d'); g.scale(r, r);
+  const line = (d, on, y, col)=>{ let mx = 0; for(const x of d) mx = Math.max(mx, Math.abs(x)); const a = on - .025*SR, n = .06*SR; g.strokeStyle = col; g.lineWidth = 1.2; g.beginPath();
+    for(let i=0;i<n;i++){ const v = d[Math.round(a) + i] || 0; g.lineTo(i/n*W, y - v/mx*33); } g.stroke(); };
+  const css = getComputedStyle(document.documentElement);
+  line(realBuf, realOn(), 38, css.getPropertyValue('--real')); line(mine, .08*SR, 112, css.getPropertyValue('--lab'));
+}
+const realOn = ()=>{ const i = realBuf.findIndex(x=>Math.abs(x) > .1); return i; };
+addEventListener('resize', draw);
+document.addEventListener('visibilitychange', ()=>{ if(document.hidden && playing) stop(); });
+if(document.fonts) document.fonts.ready.then(draw);
+drawKept(); changedP(); newPair();
+</script>
+</body>
+</html>
