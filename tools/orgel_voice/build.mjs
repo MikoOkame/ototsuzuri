@@ -1,5 +1,5 @@
 // オルゴールの音を調整するツールを作る：node tools/orgel_voice/build.mjs → exports/orgel_voice.html
-// 音源と曲は src/orgel_dev.html から毎回写す（伴奏と「今の音」は音綴りと同じ計算で鳴る）。制作版の音源や曲を直したら流し直す。
+// 音源と曲は src/orgel_dev.html から毎回写す（伴奏と「前の音」（音色2）は音綴りと同じ計算で鳴る）。制作版の音源や曲を直したら流し直す。
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url)), root = path.resolve(here, '../..');
 const src = fs.readFileSync(path.join(root, 'src/orgel_dev.html'), 'utf8'), rd = f=>fs.readFileSync(path.join(here, f), 'utf8');

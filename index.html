@@ -1435,13 +1435,13 @@ function trackNode(node){
 /* オルゴールの高音の抑え：耳は 2〜5kHz がいちばん敏感で、同じ音量でも高い音ほど刺さる。
    MB_HI_HZ（ファ6）より上は、高くなるほど本体を弱め、倍音（2倍）はさらに強く弱める。?mbhi=0 で抑え無し（聞き比べ用） */
 const MB_HI_HZ = 1400, MB_HI = PARAMS.get('mbhi') !== '0';
-/* 音色2（既定。2026-10-10 にユーザーが採用。?tone=1 で前の音色1に戻して聞き比べられる）。調べた資料に合わせた作り：
+/* 音色2（2026-10-10 にユーザーが採用、2026-12-25 まで既定。?tone=2。?tone=1 で前の音色1に戻して聞き比べられる）。調べた資料に合わせた作り：
    ・2倍と3倍の上の音：実物のオルゴール（603Hz の歯）を測ると、基音から 2倍が -24dB、3倍が -16dB（英国オルゴール協会の会誌。要約のみで原文は未確認）。
      基音より少し早く消す（消える速さの実測は見つからなかったので推測）
    ・約6.27倍の音：片端を固定した板の2番目の振動（梁の理論）。弾いた瞬間だけ鳴り 0.07 秒ほどで消える（カリンバの測定で、整数倍でない上の音はすぐ消える）
    ・ピンが歯を弾く「ピッ」：雑音の粒（ゼンマイのカチッと同じバッファ）を高めの帯域に通して 5ms ほど
    ・高い音の抑え（MB_HI_HZ）は上の音ほど強く効かせる */
-const MB_TONE = PARAMS.get('tone') === '1' ? 1 : 2;
+const MB_TONE = PARAMS.get('tone') === '1' ? 1 : PARAMS.get('tone') === '2' ? 2 : 3;
 /* オルゴールの鋭さを柔らかく（既定は 2。?mbsoft=0／1 で聞き比べられる）。鋭さの元は、弾いた瞬間の 6.27 倍の音・ピンの雑音・3倍の音・立ち上がりの速さ。
    1：6.27 倍 0.3 → 0.15・ピンの雑音を半分にして帯域を下げる・立ち上がり 6 → 9ms
    2：さらに 6.27 倍 0.08・ピンの雑音 1/4・3倍の音を 0.7 倍・立ち上がり 12ms・4kHz から上をなだらかに下げる */
@@ -1484,6 +1484,67 @@ function playMusicBoxNote2(startTime, midi, dur, vel){
   n.connect(bp); bp.connect(ng); ng.connect(out); parts.push(bp, ng);
   n.start(startTime, Math.random()*.03, .012); trackNode(n);
   osc0.addEventListener('ended', ()=>{ parts.forEach(x=>x.disconnect()); });
+}
+/* 音色3（既定。2026-12-25 にユーザーが調整ツール exports/orgel_voice.html で決めた値。?tone=2 で前の音色2）。
+   ピンが触れて擦れる（touch）→ 外れた瞬間に高い雑音（click）と一緒に一気に鳴る → 譜面の長さによらず一定の割合で消える（ring）→ 木箱が薄く鳴る（box）。
+   同じ高さの音がまだ鳴っていたら、ピンが触れたときに止める（damp）。計算は tools/orgel_voice/voice.js と同じ（使っていない「びびり」「うなり」は省いた）。
+   単位：attack・clickLen・touchLen は ms、click・touch・h2・h3・metal・shelf・box は dB、ring は秒（ド5 で 1/e になるまで）。level は音色2と大きさを揃える倍率 */
+const MB3 = { attack:.5, click:-20, clickHz:3400, clickLen:5, touch:-21, touchLen:3, touchHz:4800, damp:80, h2:-24, h3:-21, metal:-6, shelf:-4, ring:.33, ringHi:30, hi:100, box:-15, rev:150, level:.651 };
+const mb3Db = v=>Math.pow(10, v/20), mb3Seed = s=>()=>{ s = (s*16807) % 2147483647; return s/2147483647*2 - 1; };
+const mb3Bufs = {}, mb3Buses = new WeakMap();
+function mb3Buffer(ctx, kind){   // 雑音・擦れる音・箱の響き。毎回同じ形（サンプルレートごとに1つ）
+  const sr = ctx.sampleRate, key = kind + sr; if(mb3Bufs[key]) return mb3Bufs[key];
+  const n = kind === 'noise' ? Math.round(sr*.4) : kind === 'touch' ? Math.round(sr*MB3.touchLen/1000) : Math.round(sr*.18);
+  const b = ctx.createBuffer(1, n, sr), d = b.getChannelData(0);
+  if(kind === 'noise'){ const r = mb3Seed(11); for(let i=0;i<n;i++) d[i] = r(); }
+  else if(kind === 'touch'){ const r = mb3Seed(23); for(let i=0;i<n;i++) d[i] = r()*.45*(.35 + .65*i/n)*Math.min(1, i/(sr*.0004))*Math.min(1, (n - i)/(sr*.0004)); }
+  else {
+    const r = mb3Seed(5); let e = 0;
+    for(let k=0;k<40;k++){
+      const f = 180*Math.pow(2200/180, k/39)*(1 + .04*r()), tau = .035*Math.pow(300/Math.max(300, f), .5), a = r()*Math.pow(300/Math.max(300, f), .4), w = 2*Math.PI*f/sr;
+      for(let i=0;i<n;i++) d[i] += a*Math.exp(-i/sr/tau)*Math.sin(w*i);
+    }
+    for(let i=0;i<n;i++) e += d[i]*d[i];
+    for(let i=0;i<n;i++) d[i] /= Math.sqrt(e);
+  }
+  return mb3Bufs[key] = b;
+}
+function mb3Bus(){   // 音の出口。曲と音一覧（masterGain が別）で1つずつ持ち、鳴っている歯を覚える
+  if(mb3Buses.has(masterGain)) return mb3Buses.get(masterGain);
+  const ctx = audioCtx, input = ctx.createGain(), sh = ctx.createBiquadFilter(), level = ctx.createGain(), box = ctx.createGain(), cv = ctx.createConvolver();
+  sh.type = 'highshelf'; sh.frequency.value = 4000; sh.gain.value = MB3.shelf; level.gain.value = MB3.level;
+  box.gain.value = mb3Db(MB3.box); cv.normalize = false; cv.buffer = mb3Buffer(ctx, 'box');
+  input.connect(sh); sh.connect(level); sh.connect(box); box.connect(cv); cv.connect(level); level.connect(masterGain);
+  if(reverbIn){ const rv = ctx.createGain(); rv.gain.value = .5*MB3.rev/100; level.connect(rv); rv.connect(reverbIn); }
+  const bus = { input, teeth:new Map() }; mb3Buses.set(masterGain, bus); return bus;
+}
+function playMusicBoxNote3(startTime, midi, dur, vel){
+  const ctx = audioCtx, P = MB3, bus = mb3Bus(), t0 = startTime, f = midiToFreq(midi);
+  const hi = MB_HI && f > MB_HI_HZ ? Math.pow(MB_HI_HZ/f, P.hi/100) : 1, pk = clampNum(vel/127, .05, 1)*.5*hi;
+  const at = P.attack/1000, tau = P.ring*Math.pow(523.25/f, P.ringHi/100), end = t0 + at + tau*7;
+  const lead = P.touchLen/1000, td = Math.max(ctx.currentTime, t0 - lead);
+  const m = ctx.createGain(), all = [m]; m.connect(bus.input);
+  const old = bus.teeth.get(midi);
+  if(old && old.end > td && old.t0 < td) old.m.gain.setTargetAtTime(1 - P.damp/100, td, .0025);
+  if(t0 - td > .001){
+    const s = trackNode(ctx.createBufferSource()), b = ctx.createBiquadFilter(), g = ctx.createGain();
+    s.buffer = mb3Buffer(ctx, 'touch'); b.type = 'bandpass'; b.frequency.value = P.touchHz; b.Q.value = .8; g.gain.value = pk*mb3Db(P.touch)*5;
+    s.connect(b); b.connect(g); g.connect(m); all.push(b, g); s.start(td, Math.max(0, lead - (t0 - td)));
+  }
+  const s = trackNode(ctx.createBufferSource()), b = ctx.createBiquadFilter(), cg = ctx.createGain(), L = P.clickLen/1000;
+  s.buffer = mb3Buffer(ctx, 'noise'); b.type = 'bandpass'; b.frequency.value = P.clickHz; b.Q.value = 2;
+  cg.gain.setValueAtTime(0, t0); cg.gain.linearRampToValueAtTime(pk*mb3Db(P.click)*3.5, t0 + .0003); cg.gain.setTargetAtTime(0, t0 + L*.2, L*.3);
+  s.connect(b); b.connect(cg); cg.connect(m); all.push(b, cg); s.start(t0, (midi % 12)*.02, L*2.2);
+  let base = null;
+  // [倍率, 強さ, 消える速さ, 立ち上がり]
+  for(const [k, a, tt, aa] of [[1, 1, tau, at], [2, mb3Db(P.h2)*hi, tau*.4, at*.6], [3, mb3Db(P.h3)*hi*hi, tau*.35, at*.6], [6.27, mb3Db(P.metal)*hi*hi, .03, at*.4]]){
+    if(f*k > 16000) continue;
+    const o = trackNode(ctx.createOscillator()), g = ctx.createGain(); o.frequency.value = f*k;
+    g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(pk*a, t0 + aa); g.gain.setTargetAtTime(0, t0 + aa, tt);
+    o.connect(g); g.connect(m); all.push(g); o.start(t0); o.stop(t0 + aa + tt*7); base = base || o;
+  }
+  bus.teeth.set(midi, { m, t0, end });
+  base.addEventListener('ended', ()=>all.forEach(x=>x.disconnect()));
 }
 function playMusicBoxNote(startTime, midi, dur, vel){
   const freq = midiToFreq(midi);
@@ -1919,7 +1980,7 @@ function playSoftPianoNote(startTime, midi, dur, vel){
   first.addEventListener('ended', ()=>{ parts.forEach(x=>x.disconnect()); });
 }
 const SOFTPIANO_GAIN = 1;   // 今までの伴奏の音と同じ大きさになる値（書き出して測って決める）
-const INSTRUMENTS = { musicbox:MB_TONE === 2 ? playMusicBoxNote2 : playMusicBoxNote, triangle:playTriangleNote, pad:playPadNote, bass:playBassNote,
+const INSTRUMENTS = { musicbox:MB_TONE === 3 ? playMusicBoxNote3 : MB_TONE === 2 ? playMusicBoxNote2 : playMusicBoxNote, triangle:playTriangleNote, pad:playPadNote, bass:playBassNote,
   flue:playFlueNote, feltpiano:playFeltPianoNote, mutedmusicbox:playMutedMusicBoxNote, bell:playBellNote, strings:playStringsNote, pianoacc:playPianoAccNote, softpiano:playSoftPianoNote, padpiano:playPadPiano, basspiano:playBassPiano };
 const DEFAULT_INSTRUMENTS = { melody:'musicbox', arp:'triangle', pad:'pad', bass:'bass', bell:'bell', strings:'strings' };
 const PARTS = ['melody','arp','pad','bass','bell','strings'];
@@ -2433,7 +2494,7 @@ listModal.addEventListener('click', e=>{ if(e.target === listModal) listModal.cl
    今の曲で使っている音源を並べ、音源ごとに「音階」（その音源の音域で1オクターブ＋和音）と「曲で」（その曲のそのパートだけ、頭10秒）を鳴らす。
    曲ごとの設定（伴奏を大きく acc など）は、その曲で鳴らすときと同じに効かせる */
 const SND_INFO = {
-  musicbox:['オルゴール（音色2）', '旋律。基音＋2倍・3倍＋弾いた瞬間の6.27倍とピンの雑音'],
+  musicbox:['オルゴール（音色3）', '旋律。ピンが擦れる音＋外れる雑音＋基音・2倍・3倍・6.27倍＋箱鳴り'],
   mutedmusicbox:['弱音オルゴール', '旋律。こもらせたオルゴール'],
   flue:['笛', '旋律。正弦波＋三角波、ゆれ'],
   feltpiano:['フェルトピアノ', '旋律。柔らかいピアノ風（旧）'],
@@ -4498,15 +4559,14 @@ if(CAPTURE){
       buildAudioGraph(off); masterGain.gain.value = volume;
       const tr = TRACKS.find(t=>t.id === cfg.track), insts = trackInstruments(tr);
       CAP.track = tr;   // 曲ごとの音色の切り替え（keepSynth など）を書き出しでも効かせる
+      const evs = [];   // 時刻の順に鳴らす（音色3は、同じ歯の前の音を止めるので順番が要る）
       for(const part of PARTS){
         if(cfg.solo && cfg.solo !== part) continue;   // 確認用：1パートだけ書き出す
-        for(const [t, midi, dur, vel] of (tr[part] || [])){
-          for(let loop = 0; loop*tr.loopSec + t < seconds; loop++){
-            const at = loop*tr.loopSec + t;
-            (INSTRUMENTS[insts[part]] || INSTRUMENTS[DEFAULT_INSTRUMENTS[part]])(at, midi, dur, vel);
-          }
-        }
+        const fn = INSTRUMENTS[insts[part]] || INSTRUMENTS[DEFAULT_INSTRUMENTS[part]];
+        for(const [t, midi, dur, vel] of (tr[part] || [])) for(let loop = 0; loop*tr.loopSec + t < seconds; loop++) evs.push([loop*tr.loopSec + t, midi, dur, vel, fn]);
       }
+      evs.sort((a, b)=>a[0] - b[0]);
+      for(const [at, midi, dur, vel, fn] of evs) fn(at, midi, dur, vel);
       for(const [t, m, vol, style, cents] of CAP.chirps) if(t < seconds) chirp(m, vol, style, cents, t);
       const buf = await off.startRendering();
       CAP.offline = false;
