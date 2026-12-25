@@ -7,6 +7,7 @@
 | `index.html` | 公開版（`DEV = false`、`ROOT = ''`） | `node tools/build_public.mjs` で作る。手で編集しない |
 | `exports/madobe_model.html` | 風景とオルゴールだけを見る HTML（別のプロジェクトに渡す用） | `node tools/build_model_view.mjs` で作る |
 | `exports/omoide_waltz.html` | おもいでのワルツだけを鳴らす HTML | 手で作った。音源を変えたら作り直す |
+| `exports/orgel_voice.html` | オルゴールの音を調整するツール | `node tools/orgel_voice/build.mjs` で作る |
 | `exports/*.mid` | 曲の MIDI（ユーザーの版と Claude の版） | |
 | `src/model/` | ユーザーのオルゴールのモデル（`orgel_fix.glb`）と法線マップ | `tools/model/` で作る |
 | `src/tex/` | 鳥のテクスチャの軽量版（実際に読むもの） | 原本から作る（`birds.md`） |
