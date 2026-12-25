@@ -2227,7 +2227,7 @@ function cyclePlayMode(){
 /* 手描きアイコン：ここに画像の URL か data:URI を入れる。空なら文字のまま。
    例：ICONS.play = 'data:image/png;base64,....' */
 /* 手描きのボタン：assets/ui/ に置くだけで差し替わる（無いボタンは今の見た目のまま）。
-   画像は表示サイズの3倍で描く。ボタン全体（円・縁取り・地）を描く。寸法の一覧は orgel_handoff.md §7 */
+   画像は表示サイズの3倍で描く。ボタン全体（円・縁取り・地）を描く。寸法の一覧は docs/spec/ui.md */
 const ICON_FILES = {   // key: [ファイル名, 表示の幅, 高さ]
   play:['icon_play.png', 54, 54], pause:['icon_pause.png', 54, 54], prev:['icon_prev.png', 44, 44], next:['icon_next.png', 44, 44],
   list:['icon_list.png', 90, 38], modeSingle:['icon_mode_single.png', 59, 34], modeAll:['icon_mode_all.png', 59, 34], modeShuffle:['icon_mode_shuffle.png', 59, 34],
@@ -3391,7 +3391,7 @@ const BIRD_FILES = { plain:'bird_mdl/glb/MyBird_v1.1_notex.glb', outline:'bird_m
 /* ---- 鳥の対応表（図鑑）：id → テクスチャ・大きさ・出やすさ ----
    新しい鳥は assets/bird_mdl/texture/ に tex_bird_番号_id.png を置き、ここに1行足すだけで出る。
    読み込むのは src/tex/ の軽い JPEG（同名 .jpg）。無ければ assets/ の PNG をそのまま使う（重いが動く）。
-   JPEG の作り方は orgel_handoff.md §6。大きさは羽結びと同じ。weight は抽選の重み（大きいほど出やすい）。 */
+   JPEG の作り方は docs/spec/birds.md。大きさは羽結びと同じ。weight は抽選の重み（大きいほど出やすい）。 */
 const BIRD_BOOK = [
   { id:'shiro',   file:'tex_bird_01_shiro',   scale:1,    weight:1 },
   { id:'shirube', file:'tex_bird_02_shirube', scale:1.18, weight:1 },
@@ -3572,7 +3572,7 @@ function beakPos(b, out){
 }
 
 /* ================================================================
-   鳥の振る舞い（状態の一覧は orgel_handoff.md §6）
+   鳥の振る舞い（状態の一覧は docs/spec/birds.md）
    鳥ごとの mode：
      'away'  居ない（まだ来ていない／帰っている）
      'fly'   飛来・帰還の途中（触れない、歌わない）
@@ -4335,7 +4335,7 @@ resize();
 /* ================================================================
    書き出し（制作用。?export のときだけ）：オルゴールを箱ごと GLB にする。
    輪郭線の殻は外し、ピンは1本ずつのメッシュに展開し、動く部品は静止の姿勢（蓋は閉じる）に戻す。
-   単位は実寸の m（窓辺と同じ 0.02 倍を形に焼き込む）。FBX への変換は Blender で行う（orgel_handoff.md §5）
+   単位は実寸の m（窓辺と同じ 0.02 倍を形に焼き込む）。FBX への変換は Blender で行う（docs/spec/orgel.md）
 ================================================================ */
 if(PARAMS.has('export')){
   window.__exportOrgel = async (trackId)=>{
