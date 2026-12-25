@@ -18,11 +18,12 @@
 - 編集するのは `src/orgel_dev.html` だけ。`ref/` と `assets/` の中は書き換えない。
 - 公開版 `index.html` は `node tools/build_public.mjs` で `src/orgel_dev.html` から作る。手で編集しない。制作版を直したら作り直して一緒にコミットする。
 - three.js は 0.160 に統一する。
-- 仕様は `orgel_handoff.md` に従う。仕様を変えたら引き継ぎ書も更新する。
+- 最初に `docs/handoff.md`（今の状態と、作業ごとに読む `docs/spec/` の表）を読む。仕様は `docs/spec/` に従う。仕様を変えたら該当の spec を今の形に直し、経緯は `docs/log/` に日付つきの新しいファイルで足す（古い log は直さない）。
+- 制作版を直したら `node tools/build_model_view.mjs` も流して一緒にコミットする。
 - 段階の区切りでは、iPhone 縦画面相当のスクリーンショットを撮って確認してから報告する。描画を目視していないものを「できた」と言わない。
 
 ## 動作確認
-playwright-core + swiftshader で起動し、three は unpkg からローカルの node_modules に差し替えて読み込む。
+playwright-core + swiftshader で起動し、three は unpkg からローカルの node_modules に差し替えて読み込む。道具は `tools/dev/`（撮る・音の書き出し）と `tools/model/`（モデルの差し替え）。使い方は各 README.md。
 
 ## 開発原則（風渡り憲章より）
 - 色や透明度の調整を三回やって直らなければ、調整の問題ではない。描画の順序・実行経路・データ形式など構造を疑う。

@@ -262,4 +262,4 @@ const peak = clampNum(vel/127,.05,1)*.3, attack = .01, release = Math.min(dur*.9
 ## 5. 参考
 
 - 音綴りの実装：`src/orgel_dev.html` の `playMusicBoxNote2`、`buildRoomImpulse`、`ensureReverb`、`playPadNote2`、`buildAudioGraph`。音綴りでは前の音との切り替えのために `MIX`／`MIX_FX`／`MB_TONE` で分岐している。この書類のコードは、その分岐を外した「採用版だけ」の形だ。
-- 仕様の記録：音綴りの `orgel_handoff.md`（音色2・伴奏の整理の項）。
+- 仕様の記録：音綴りの `docs/spec/audio.md`（音源の節。経緯は `docs/log/2026-10_12_audio.md`）。
