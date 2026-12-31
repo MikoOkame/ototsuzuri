@@ -3233,6 +3233,10 @@ if(ORGEL_MODEL) new GLTFLoader().load(ROOT + ORGEL_MODEL, gltf=>{
     }
     return orgelRoot;
   };
+  /* 巻き鍵は香箱の軸と一本の軸なので、同じ軸に載せる。モデルでは箱のグループごと奥へ 3.4mm 動いていて、鍵もその分だけ軸から外れ、回すと振れた（2027-01-01 ユーザーが気づいた）。
+     鍵の部品だけは、モデルの鍵の原点（WindKey）を軸に重ねて置く。左右の位置（箱の外の面）はモデルのまま */
+  const keySrc = src.getObjectByName('WindKey'), keyOff = new THREE.Vector3();
+  if(keySrc){ windKey.g.getWorldPosition(keyOff); orgelRoot.worldToLocal(keyOff); keySrc.getWorldPosition(_t); keyOff.sub(_t.multiplyScalar(1/K)); keyOff.x = 0; }
   const adds = [];
   src.traverse(s=>{ if(s.isMesh && !/^(Pin_|Tooth)/.test(s.name || '') && !(s.parent && /^Tooth/.test(s.parent.name || ''))) adds.push(s); });
   for(const s of adds){
@@ -3240,6 +3244,7 @@ if(ORGEL_MODEL) new GLTFLoader().load(ROOT + ORGEL_MODEL, gltf=>{
     const g = s.geometry.clone(); g.scale(_s.x/K, _s.y/K, _s.z/K);   // 部品に掛かった倍率（Maya の cm→m の 0.01 など）は形に焼き込む
     const m = new THREE.Mesh(g, kindOf(s.name)); m.name = 'M_' + s.name;
     const an = anchorOf(s); an.add(m); placeLike(m, s);
+    if(an === windKey.g || an.parent === windKey.g) m.position.add(keyOff);   // （つまみの組 WindKey_Bow の下に付くこともある）
     /* 輪郭線：大きさに合わせた太さで、形の中心を中心に膨らませる（原点がずれていても片側だけ太くならない） */
     g.computeBoundingBox(); const sz = new THREE.Vector3(); g.boundingBox.getSize(sz); const big = Math.max(sz.x, sz.y, sz.z);
     const ol = addOutline(m, big > 6 ? .03 : big > 1.5 ? .015 : .008, OUT_IN);
